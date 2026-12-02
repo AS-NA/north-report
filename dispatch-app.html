@@ -855,7 +855,7 @@
       checkinsLoadedOnce = true;
       lastLoadedAt = new Date();
     }catch(e){ allCheckins = allCheckins || []; console.error(e); }
-    await loadWithdrawPlan();
+    loadWithdrawPlan();   // 背景載入商控撤貨資料（讀雲端硬碟較慢），不卡住畫面；先用今天已存的快取
     try{
       const res2 = await fetch(APPS_SCRIPT_URL + '?action=overrides');
       const data2 = await res2.json();
@@ -1520,6 +1520,7 @@
     if(!WITHDRAW_URL) return;
     const date = todayDateStr();
     const ck = 'wd_plan_'+date;
+    try{ const c0 = localStorage.getItem(ck); if(c0){ withdrawPlan = JSON.parse(c0) || {}; const m0 = localStorage.getItem(ck+'_meta'); if(m0) withdrawMeta = JSON.parse(m0); } }catch(e){}
     try{
       const res = await fetch(WITHDRAW_URL + '?action=withdraw&date=' + encodeURIComponent(date));
       const j = await res.json();
