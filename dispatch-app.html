@@ -1515,6 +1515,7 @@
   // 部署 withdraw-apps-script.txt 後，把網頁應用程式網址貼在這裡；留空＝不顯示「需撤件數」，只保留司機填實際件數。
   const WITHDRAW_URL = 'https://script.google.com/macros/s/AKfycbwQ1Euoi1QFfKaIDWS-9aQ50EO-tzZQX8hjNDsqq_O8HRIHiAy3qY0rA7RBsRAmtiIF/exec';
   let withdrawPlan = {}; // 店名 -> 需撤出件數（今天）
+  let withdrawMeta = { source:'', fileDate:'', hasItems:false, codes:{} }; // 抓貨清單資訊：站點名稱 -> 門市代碼
   async function loadWithdrawPlan(){
     if(!WITHDRAW_URL) return;
     const date = todayDateStr();
@@ -1523,14 +1524,73 @@
       const res = await fetch(WITHDRAW_URL + '?action=withdraw&date=' + encodeURIComponent(date));
       const j = await res.json();
       if(j && j.success && Array.isArray(j.items)){
-        const m = {}; j.items.forEach(it=>{ if(it && it.site) m[String(it.site).trim()] = Number(it.qty)||0; });
+        const m = {}, cd = {}; j.items.forEach(it=>{ if(it && it.site){ m[String(it.site).trim()] = Number(it.qty)||0; cd[String(it.site).trim()] = it.codes||[]; } });
         withdrawPlan = m;
-        try{ localStorage.setItem(ck, JSON.stringify(m)); }catch(e){}
+        withdrawMeta = { source:j.source||'', fileDate:j.fileDate||'', hasItems:!!j.hasItems, codes:cd };
+        try{ localStorage.setItem(ck, JSON.stringify(m)); localStorage.setItem(ck+'_meta', JSON.stringify(withdrawMeta)); }catch(e){}
         return;
       }
     }catch(e){ console.error(e); }
-    try{ const c = localStorage.getItem(ck); if(c) withdrawPlan = JSON.parse(c) || {}; }catch(e){}
+    try{ const c = localStorage.getItem(ck); if(c) withdrawPlan = JSON.parse(c) || {}; const mt = localStorage.getItem(ck+'_meta'); if(mt) withdrawMeta = JSON.parse(mt); }catch(e){}
   }
+  function plannedKey(stop, st){
+    const names = [st && st.selectedStore, st && st.site, stop && stop.site];
+    for(const n of names){ if(n && Object.prototype.hasOwnProperty.call(withdrawPlan, String(n).trim())) return String(n).trim(); }
+    return null;
+  }
+  // 抓貨清單：物流依「款號／顏色／尺寸／件數」抓貨，可勾選已抓、搜尋、下載 CSV（勾選狀態只存在這支手機，依日期＋門市）
+  const WDI_COLS = ['批號','支線','類別','款號','顏色','尺寸','件數','條碼','品名'];
+  async function openWithdrawList(siteKey){
+    const codes = (withdrawMeta.codes && withdrawMeta.codes[siteKey]) || [];
+    let bg = document.getElementById('wdListBg');
+    if(!bg){ bg = document.createElement('div'); bg.id='wdListBg'; bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:flex-end;justify-content:center;'; document.body.appendChild(bg); }
+    const close = ()=>{ bg.style.display='none'; };
+    bg.style.display='flex';
+    const box = (inner)=>{ bg.innerHTML = `<div style="background:var(--panel,#fff);color:var(--text,#222);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px;">${inner}</div>`; };
+    box(`<div style="padding:30px;text-align:center;">載入抓貨清單中…</div>`);
+    bg.onclick = e=>{ if(e.target===bg) close(); };
+    let stores = [], source = withdrawMeta.source, fdate = withdrawMeta.fileDate;
+    const ck = 'wd_items_'+todayDateStr()+'_'+codes.join(',');
+    try{
+      const res = await fetch(WITHDRAW_URL + '?action=items&date=' + encodeURIComponent(todayDateStr()) + '&codes=' + encodeURIComponent(codes.join(',')));
+      const j = await res.json(); if(!j || !j.success) throw new Error('bad');
+      stores = j.stores || []; source = j.source || source; fdate = j.fileDate || fdate;
+      try{ localStorage.setItem(ck, JSON.stringify({stores,source,fdate})); }catch(e){}
+    }catch(e){
+      try{ const c = JSON.parse(localStorage.getItem(ck)||'null'); if(c){ stores=c.stores; source=c.source; fdate=c.fdate; } }catch(e2){}
+    }
+    const rows = stores.flatMap(s=>(s.rows||[]).map(r=>({code:s.code, r})));
+    if(!rows.length){ box(`<div style="padding:20px;text-align:center;">目前沒有這間店的抓貨明細。<br><span style="font-size:13px;color:var(--text-mute,#888);">可能是商控檔案還沒放進雲端硬碟，或網路不通。</span></div><button class="btn" id="wdClose" style="width:100%;margin-top:10px;">關閉</button>`); $('wdClose').onclick=close; return; }
+    const pk = 'wd_picked_'+todayDateStr()+'_'+codes.join(',');
+    let picked = {}; try{ picked = JSON.parse(localStorage.getItem(pk)||'{}'); }catch(e){}
+    const total = rows.reduce((s,o)=>s+(Number(o.r[6])||0),0);
+    let q = '', hideDone = false;
+    const rid = o => o.code+'|'+o.r[7];
+    const draw = ()=>{
+      const list = rows.filter(o=>{ if(hideDone && picked[rid(o)]) return false; if(!q) return true; return (o.r[3]+' '+o.r[4]+' '+o.r[5]+' '+o.r[8]+' '+o.r[7]).toLowerCase().includes(q); });
+      const groups = {}; list.forEach(o=>{ const g=(o.r[0]||'無批號')+(o.r[1]?'｜'+o.r[1]:''); (groups[g]=groups[g]||[]).push(o); });
+      const pickedQty = rows.filter(o=>picked[rid(o)]).reduce((s,o)=>s+(Number(o.r[6])||0),0);
+      box(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:700;font-size:16px;">${escapeHtml(siteKey)} 抓貨清單</div><button class="btn" id="wdClose" style="padding:6px 12px;">關閉</button></div>
+        <div style="font-size:12.5px;color:var(--text-mute,#888);margin:4px 0 8px;">資料：${escapeHtml(source||'')}${fdate?'（'+escapeHtml(fdate)+'）':''}　·　共 <b>${total}</b> 件　·　已抓 <b>${pickedQty}</b> 件</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;"><input id="wdQ" type="search" placeholder="搜尋款號／顏色／尺寸／條碼" value="${escapeHtml(q)}" style="flex:1;padding:9px;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit;"><button class="btn" id="wdHide" style="padding:6px 10px;">${hideDone?'顯示全部':'隱藏已抓'}</button><button class="btn" id="wdCsv" style="padding:6px 10px;">下載</button></div>
+        ${Object.keys(groups).sort().map(g=>`<div style="font-weight:700;margin:10px 0 4px;padding:4px 8px;background:var(--panel-2,#f2f2f2);border-radius:6px;">${escapeHtml(g)}　<span style="font-weight:400;">${groups[g].reduce((s,o)=>s+(Number(o.r[6])||0),0)} 件</span></div>
+          ${groups[g].map(o=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid var(--line,#eee);${picked[rid(o)]?'opacity:.45;':''}">
+            <input type="checkbox" data-wdp="${escapeHtml(rid(o))}" ${picked[rid(o)]?'checked':''} style="width:22px;height:22px;margin-top:2px;">
+            <span style="flex:1;min-width:0;"><b>${escapeHtml(o.r[3])}</b>　${escapeHtml(o.r[4])}　${escapeHtml(o.r[5])}<br><span style="font-size:12px;color:var(--text-mute,#888);">${escapeHtml(o.r[2])}　${escapeHtml(o.r[8])}　${escapeHtml(o.r[7])}</span></span>
+            <span style="font-weight:700;font-size:18px;${Number(o.r[6])<0?'color:var(--red,#c00);':''}">×${o.r[6]}</span></label>`).join('')}`).join('')}`);
+      $('wdClose').onclick = close;
+      const qi = $('wdQ'); qi.oninput = ()=>{ q = qi.value.trim().toLowerCase(); const pos=qi.selectionStart; draw(); const n=$('wdQ'); n.focus(); n.setSelectionRange(pos,pos); };
+      $('wdHide').onclick = ()=>{ hideDone=!hideDone; draw(); };
+      bg.querySelectorAll('[data-wdp]').forEach(cb=>cb.onchange=()=>{ picked[cb.dataset.wdp] = cb.checked ? 1 : 0; try{ localStorage.setItem(pk, JSON.stringify(picked)); }catch(e){} draw(); });
+      $('wdCsv').onclick = ()=>{
+        const esc = v => '"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+        const csv = '\ufeff'+[['門市代碼',...WDI_COLS,'已抓'],...rows.map(o=>[o.code,...o.r,picked[rid(o)]?'V':''])].map(a=>a.map(esc).join(',')).join('\r\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = '撤貨抓貨清單_'+siteKey+'_'+todayDateStr()+'.csv'; a.click();
+      };
+    };
+    draw();
+  }
+  document.addEventListener('click', e=>{ const b = e.target.closest && e.target.closest('[data-wdlist]'); if(b) openWithdrawList(b.getAttribute('data-wdlist')); });
   function plannedPieces(stop, st){
     const names = [st && st.selectedStore, st && st.site, stop && stop.site];
     for(const n of names){
@@ -1613,7 +1673,9 @@
       if(!shipCarrier && hasPiecesInput(t.name)){
         const pv = (typeof rec.pieces==='number') ? rec.pieces : '';
         const plan = isWithdrawTask(t.name) ? plannedPieces(stop, st) : null;
-        const planLine = (plan===null) ? '' : `<div class="plan">商控通知：本店需撤出 <b>${plan}</b> 件</div>`;
+        const pKey = (plan===null) ? null : plannedKey(stop, st);
+        const listBtn = (pKey && withdrawMeta.hasItems && (withdrawMeta.codes[pKey]||[]).length) ? `<button type="button" class="scanbtn" data-wdlist="${escapeHtml(pKey)}" style="margin-left:8px;">📋 抓貨清單</button>` : '';
+        const planLine = (plan===null) ? '' : `<div class="plan">商控通知：本店需撤出 <b>${plan}</b> 件${listBtn}${withdrawMeta.fileDate?`<div style="font-size:11.5px;color:var(--text-mute);margin-top:3px;">資料日期 ${escapeHtml(withdrawMeta.fileDate)}</div>`:''}</div>`;
         const diffLine = (plan!==null && typeof rec.pieces==='number' && rec.pieces!==plan) ? `<div class="plan diff">與商控件數相差 ${rec.pieces-plan>0?'+':''}${rec.pieces-plan} 件</div>` : '';
         piecesHtml = `<div class="piecesrow" data-pieces-task="${escapeHtml(t.name)}" data-planned="${plan===null?'':plan}">
           ${planLine}
