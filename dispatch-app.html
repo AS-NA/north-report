@@ -2070,6 +2070,19 @@
       renderTaskRows(stop, st, weekday, false);
       return;
     }
+    // 需要登記件數的工作：一定要填，才能離店送出（不適用除外）
+    const qtyMissing = tasks.filter(t=>{
+      const r = (st.tasks && st.tasks[t.name]) || {};
+      if(r.status==='na') return false;
+      if(hasPiecesInput(t.name)) return typeof r.pieces!=='number';
+      if(QTY3_TASKS.includes(t.name)){ const q = r.qty || {}; return !['boxes','bags','pieces'].some(k=>typeof q[k]==='number'); }
+      return false;
+    });
+    if(qtyMissing.length>0){
+      setStopStatus(`🔒 請先填寫件數才能離店打卡：${qtyMissing.map(t=>t.name).join('、')}（真的沒有請填 0；不需要做請選「不適用」）`, true);
+      renderTaskRows(stop, st, weekday, false);
+      return;
+    }
     const regPending = getStopTasks(currentDriver, stop, weekday, st).filter(t=>{
       if(!t.active || !isRegistryTask(t.name)) return false;
       const r = (st.tasks && st.tasks[t.name]) || {};
