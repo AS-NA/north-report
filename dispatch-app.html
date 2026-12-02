@@ -670,7 +670,7 @@
       st.extra.forEach(n=>{ if(!base.some(t=>t.name===n)) base.push({name:n, active:true, extra:true}); else { const t=base.find(x=>x.name===n); if(!t.active){ t.active=true; t.extra=true; } } });
     }
     // 反灰項目「做了才加分」：司機標記完成後才變成正常項目（計入分子與分母），沒做不影響完成度也不擋離站
-    base.forEach(t=>{ if(t.gray && !t.active && st && st.tasks && st.tasks[t.name] && st.tasks[t.name].status==='done'){ t.active=true; t.bonus=true; } });
+    base.forEach(t=>{ if(t.gray && !t.active && st && st.tasks && st.tasks[t.name] && st.tasks[t.name].status==='done'){ t.active=true; if(!(hasPiecesInput(t.name) || QTY3_TASKS.includes(t.name))) t.bonus=true; } });
     return base;
   }
   // 反灰規則（來源：各站不適用工作項目_考慮反灰.xlsx 第二版）：[司機, 站點, [時段], 工作項目, 星期(null=全)]；該站該項目預設反灰，有做才計分
