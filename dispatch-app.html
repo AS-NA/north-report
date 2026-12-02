@@ -1515,7 +1515,7 @@
   // 部署 withdraw-apps-script.txt 後，把網頁應用程式網址貼在這裡；留空＝不顯示「需撤件數」，只保留司機填實際件數。
   const WITHDRAW_URL = 'https://script.google.com/macros/s/AKfycbwQ1Euoi1QFfKaIDWS-9aQ50EO-tzZQX8hjNDsqq_O8HRIHiAy3qY0rA7RBsRAmtiIF/exec';
   let withdrawPlan = {}; // 店名 -> 需撤出件數（今天）
-  let withdrawMeta = { source:'', fileDate:'', hasItems:false, codes:{} }; // 抓貨清單資訊：站點名稱 -> 門市代碼
+  let withdrawMeta = { source:'', fileDate:'', hasItems:false, codes:{}, raw:{}, ratio:0 }; // 抓貨清單資訊：站點名稱 -> 門市代碼
   async function loadWithdrawPlan(){
     if(!WITHDRAW_URL) return;
     const date = todayDateStr();
@@ -1524,9 +1524,9 @@
       const res = await fetch(WITHDRAW_URL + '?action=withdraw&date=' + encodeURIComponent(date));
       const j = await res.json();
       if(j && j.success && Array.isArray(j.items)){
-        const m = {}, cd = {}; j.items.forEach(it=>{ if(it && it.site){ m[String(it.site).trim()] = Number(it.qty)||0; cd[String(it.site).trim()] = it.codes||[]; } });
+        const m = {}, cd = {}, raw = {}; j.items.forEach(it=>{ if(it && it.site){ const k = String(it.site).trim(); m[k] = Number(it.qty)||0; cd[k] = it.codes||[]; raw[k] = (it.rawQty==null) ? null : Number(it.rawQty); } });
         withdrawPlan = m;
-        withdrawMeta = { source:j.source||'', fileDate:j.fileDate||'', hasItems:!!j.hasItems, codes:cd };
+        withdrawMeta = { source:j.source||'', fileDate:j.fileDate||'', hasItems:!!j.hasItems, codes:cd, raw, ratio:Number(j.tableRatio)||0 };
         try{ localStorage.setItem(ck, JSON.stringify(m)); localStorage.setItem(ck+'_meta', JSON.stringify(withdrawMeta)); }catch(e){}
         return;
       }
@@ -1571,7 +1571,7 @@
       const groups = {}; list.forEach(o=>{ const g=(o.r[0]||'無批號')+(o.r[1]?'｜'+o.r[1]:''); (groups[g]=groups[g]||[]).push(o); });
       const pickedQty = rows.filter(o=>picked[rid(o)]).reduce((s,o)=>s+(Number(o.r[6])||0),0);
       box(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:700;font-size:16px;">${escapeHtml(siteKey)} 抓貨清單</div><button class="btn" id="wdClose" style="padding:6px 12px;">關閉</button></div>
-        <div style="font-size:12.5px;color:var(--text-mute,#888);margin:4px 0 8px;">資料：${escapeHtml(source||'')}${fdate?'（'+escapeHtml(fdate)+'）':''}　·　共 <b>${total}</b> 件　·　已抓 <b>${pickedQty}</b> 件</div>
+        <div style="font-size:12.5px;color:var(--text-mute,#888);margin:4px 0 8px;">資料：${escapeHtml(source||'')}${fdate?'（'+escapeHtml(fdate)+'）':''}　·　共 <b>${total}</b> 件${withdrawMeta.ratio?`（含約 ${Math.round(withdrawMeta.ratio*100)}% 檯面商品，物流不用處理）`:''}　·　已抓 <b>${pickedQty}</b> 件</div>
         <div style="display:flex;gap:6px;margin-bottom:8px;"><input id="wdQ" type="search" placeholder="搜尋款號／顏色／尺寸／條碼" value="${escapeHtml(q)}" style="flex:1;padding:9px;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit;"><button class="btn" id="wdHide" style="padding:6px 10px;">${hideDone?'顯示全部':'隱藏已抓'}</button><button class="btn" id="wdCsv" style="padding:6px 10px;">下載</button></div>
         ${Object.keys(groups).sort().map(g=>`<div style="font-weight:700;margin:10px 0 4px;padding:4px 8px;background:var(--panel-2,#f2f2f2);border-radius:6px;">${escapeHtml(g)}　<span style="font-weight:400;">${groups[g].reduce((s,o)=>s+(Number(o.r[6])||0),0)} 件</span></div>
           ${groups[g].map(o=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid var(--line,#eee);${picked[rid(o)]?'opacity:.45;':''}">
@@ -1675,7 +1675,10 @@
         const plan = isWithdrawTask(t.name) ? plannedPieces(stop, st) : null;
         const pKey = (plan===null) ? null : plannedKey(stop, st);
         const listBtn = (pKey && withdrawMeta.hasItems && (withdrawMeta.codes[pKey]||[]).length) ? `<button type="button" class="scanbtn" data-wdlist="${escapeHtml(pKey)}" style="margin-left:8px;">📋 抓貨清單</button>` : '';
-        const planLine = (plan===null) ? '' : `<div class="plan">商控通知：本店需撤出 <b>${plan}</b> 件${listBtn}${withdrawMeta.fileDate?`<div style="font-size:11.5px;color:var(--text-mute);margin-top:3px;">資料日期 ${escapeHtml(withdrawMeta.fileDate)}</div>`:''}</div>`;
+        const hasRaw = (plan!==null && pKey && withdrawMeta.ratio && withdrawMeta.raw && withdrawMeta.raw[pKey]!=null);
+        const planLine = (plan===null) ? '' : (hasRaw
+          ? `<div class="plan">商控通知：商控總量 <b>${withdrawMeta.raw[pKey]}</b> 件，預估檯面：<b>${withdrawMeta.raw[pKey]-plan}</b> 件（物流不用處理）<div style="margin-top:3px;">本店需撤出 <b>${plan}</b> 件${listBtn}</div>${withdrawMeta.fileDate?`<div style="font-size:11.5px;color:var(--text-mute);margin-top:3px;">資料日期 ${escapeHtml(withdrawMeta.fileDate)}</div>`:''}</div>`
+          : `<div class="plan">商控通知：本店需撤出 <b>${plan}</b> 件${listBtn}${withdrawMeta.fileDate?`<div style="font-size:11.5px;color:var(--text-mute);margin-top:3px;">資料日期 ${escapeHtml(withdrawMeta.fileDate)}</div>`:''}</div>`);
         const diffLine = (plan!==null && typeof rec.pieces==='number' && rec.pieces!==plan) ? `<div class="plan diff">與商控件數相差 ${rec.pieces-plan>0?'+':''}${rec.pieces-plan} 件</div>` : '';
         piecesHtml = `<div class="piecesrow" data-pieces-task="${escapeHtml(t.name)}" data-planned="${plan===null?'':plan}">
           ${planLine}
