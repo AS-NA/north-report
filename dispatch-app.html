@@ -1591,6 +1591,36 @@
     draw();
   }
   document.addEventListener('click', e=>{ const b = e.target.closest && e.target.closest('[data-wdlist]'); if(b) openWithdrawList(b.getAttribute('data-wdlist')); });
+  // 撤貨本週累計：同一位司機、同一門市，本週一～昨天自己填的「實際撤出件數」加總
+  function weekPriorPieces(driver, key, todayStr){
+    let sum = 0;
+    try{
+      const mon = mondayOfWeek(todayStr);
+      const [y,m,dd] = todayStr.split('-').map(Number);
+      const today = new Date(y,m-1,dd);
+      for(let dt=new Date(mon); dt<today; dt.setDate(dt.getDate()+1)){
+        const ds = dt.getFullYear()+'-'+String(dt.getMonth()+1).padStart(2,'0')+'-'+String(dt.getDate()).padStart(2,'0');
+        const k = driverKey(driver)+'|'+ds;
+        let state = null;
+        try{ const raw = localStorage.getItem(localStateKey(k)); if(raw){ const p = JSON.parse(raw); if(p && p.stops) state = p; } }catch(e){}
+        if(!state){
+          const rec = (allCheckins||[]).find(r=>r.key===k);
+          if(rec && rec.state){ try{ const p = typeof rec.state==='string' ? JSON.parse(rec.state) : rec.state; if(p && p.stops) state = p; }catch(e){} }
+        }
+        if(!state) continue;
+        const stops = getStopsFor(driver, dt.getDay(), ds) || [];
+        (state.stops||[]).forEach((sst,i)=>{
+          if(!sst || !sst.tasks) return;
+          if(plannedKey(stops[i], sst)!==key) return;
+          Object.keys(sst.tasks).forEach(tn=>{
+            const r = sst.tasks[tn];
+            if(isWithdrawTask(tn) && r && typeof r.pieces==='number') sum += r.pieces;
+          });
+        });
+      }
+    }catch(e){ console.error(e); }
+    return sum;
+  }
   function plannedPieces(stop, st){
     const names = [st && st.selectedStore, st && st.site, stop && stop.site];
     for(const n of names){
@@ -1679,7 +1709,16 @@
         const planLine = (plan===null) ? '' : (hasRaw
           ? `<div class="plan">商控通知：商控總量 <b>${withdrawMeta.raw[pKey]}</b> 件，預估檯面：<b>${withdrawMeta.raw[pKey]-plan}</b> 件（物流不用處理）<div style="margin-top:3px;">本店需撤出 <b>${plan}</b> 件${listBtn}</div>${withdrawMeta.fileDate?`<div style="font-size:11.5px;color:var(--text-mute);margin-top:3px;">資料日期 ${escapeHtml(withdrawMeta.fileDate)}</div>`:''}</div>`
           : `<div class="plan">商控通知：本店需撤出 <b>${plan}</b> 件${listBtn}${withdrawMeta.fileDate?`<div style="font-size:11.5px;color:var(--text-mute);margin-top:3px;">資料日期 ${escapeHtml(withdrawMeta.fileDate)}</div>`:''}</div>`);
-        const diffLine = (plan!==null && typeof rec.pieces==='number' && rec.pieces!==plan) ? `<div class="plan diff">與商控件數相差 ${rec.pieces-plan>0?'+':''}${rec.pieces-plan} 件</div>` : '';
+        let diffLine = '';
+        if(plan!==null && isWithdrawTask(t.name)){
+          const prior = weekPriorPieces(currentDriver, pKey, todayDateStr());
+          const cum = prior + (typeof rec.pieces==='number' ? rec.pieces : 0);
+          const remain = plan - cum;
+          const reached = cum >= plan && plan > 0;
+          diffLine = `<div class="plan${reached?'':''}" style="${reached?'border-color:var(--green,#2E7D5B);color:var(--green,#2E7D5B);':''}">本週目標 <b>${plan}</b> 件｜本週已累計 <b>${cum}</b> 件${prior?`（前幾天 ${prior}）`:''}｜${reached ? `<b>✅ 已達標・本週此項可結案</b>${cum>plan?`（超出 ${cum-plan} 件）`:''}` : `還差 <b>${remain}</b> 件`}</div>`;
+        }else if(plan!==null && typeof rec.pieces==='number' && rec.pieces!==plan){
+          diffLine = `<div class="plan diff">與商控件數相差 ${rec.pieces-plan>0?'+':''}${rec.pieces-plan} 件</div>`;
+        }
         piecesHtml = `<div class="piecesrow" data-pieces-task="${escapeHtml(t.name)}" data-planned="${plan===null?'':plan}">
           ${planLine}
           <div class="plabel">${isWithdrawTask(t.name) ? '實際撤出件數' : '件數'}</div>
