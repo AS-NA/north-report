@@ -1539,7 +1539,7 @@
     return null;
   }
   // 抓貨清單：物流依「款號／顏色／尺寸／件數」抓貨，可勾選已抓、搜尋、下載 CSV（勾選狀態只存在這支手機，依日期＋門市）
-  const WDI_COLS = ['批號','支線','類別','款號','顏色','尺寸','件數','條碼','品名'];
+  const WDI_COLS = ['批號','支線','類別','款號','顏色','尺寸','件數','條碼'];
   async function openWithdrawList(siteKey){
     const codes = (withdrawMeta.codes && withdrawMeta.codes[siteKey]) || [];
     let bg = document.getElementById('wdListBg');
@@ -1567,7 +1567,7 @@
     let q = '', hideDone = false;
     const rid = o => o.code+'|'+o.r[7];
     const draw = ()=>{
-      const list = rows.filter(o=>{ if(hideDone && picked[rid(o)]) return false; if(!q) return true; return (o.r[3]+' '+o.r[4]+' '+o.r[5]+' '+o.r[8]+' '+o.r[7]).toLowerCase().includes(q); });
+      const list = rows.filter(o=>{ if(hideDone && picked[rid(o)]) return false; if(!q) return true; return (o.r[3]+' '+o.r[4]+' '+o.r[5]+' '+o.r[7]).toLowerCase().includes(q); });
       const groups = {}; list.forEach(o=>{ const g=(o.r[0]||'無批號')+(o.r[1]?'｜'+o.r[1]:''); (groups[g]=groups[g]||[]).push(o); });
       const pickedQty = rows.filter(o=>picked[rid(o)]).reduce((s,o)=>s+(Number(o.r[6])||0),0);
       box(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:700;font-size:16px;">${escapeHtml(siteKey)} 抓貨清單</div><button class="btn" id="wdClose" style="padding:6px 12px;">關閉</button></div>
@@ -1576,7 +1576,7 @@
         ${Object.keys(groups).sort().map(g=>`<div style="font-weight:700;margin:10px 0 4px;padding:4px 8px;background:var(--panel-2,#f2f2f2);border-radius:6px;">${escapeHtml(g)}　<span style="font-weight:400;">${groups[g].reduce((s,o)=>s+(Number(o.r[6])||0),0)} 件</span></div>
           ${groups[g].map(o=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid var(--line,#eee);${picked[rid(o)]?'opacity:.45;':''}">
             <input type="checkbox" data-wdp="${escapeHtml(rid(o))}" ${picked[rid(o)]?'checked':''} style="width:22px;height:22px;margin-top:2px;">
-            <span style="flex:1;min-width:0;"><b>${escapeHtml(o.r[3])}</b>　${escapeHtml(o.r[4])}　${escapeHtml(o.r[5])}<br><span style="font-size:12px;color:var(--text-mute,#888);">${escapeHtml(o.r[2])}　${escapeHtml(o.r[8])}　${escapeHtml(o.r[7])}</span></span>
+            <span style="flex:1;min-width:0;"><b>${escapeHtml(o.r[3])}</b>　${escapeHtml(o.r[4])}　${escapeHtml(o.r[5])}<br><span style="font-size:12px;color:var(--text-mute,#888);">${escapeHtml(o.r[2])}　${escapeHtml(o.r[7])}</span></span>
             <span style="font-weight:700;font-size:18px;${Number(o.r[6])<0?'color:var(--red,#c00);':''}">×${o.r[6]}</span></label>`).join('')}`).join('')}`);
       $('wdClose').onclick = close;
       const qi = $('wdQ'); qi.oninput = ()=>{ q = qi.value.trim().toLowerCase(); const pos=qi.selectionStart; draw(); const n=$('wdQ'); n.focus(); n.setSelectionRange(pos,pos); };
@@ -1584,7 +1584,7 @@
       bg.querySelectorAll('[data-wdp]').forEach(cb=>cb.onchange=()=>{ picked[cb.dataset.wdp] = cb.checked ? 1 : 0; try{ localStorage.setItem(pk, JSON.stringify(picked)); }catch(e){} draw(); });
       $('wdCsv').onclick = ()=>{
         const esc = v => '"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-        const csv = '\ufeff'+[['門市代碼',...WDI_COLS,'已抓'],...rows.map(o=>[o.code,...o.r,picked[rid(o)]?'V':''])].map(a=>a.map(esc).join(',')).join('\r\n');
+        const csv = '\ufeff'+[['門市代碼',...WDI_COLS,'已抓'],...rows.map(o=>[o.code,...o.r.slice(0,8),picked[rid(o)]?'V':''])].map((a,i)=>a.map((v,ci)=> (i>0 && ci===8 && /^\d+$/.test(String(v))) ? '="'+v+'"' : esc(v)).join(',')).join('\r\n');
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = '撤貨抓貨清單_'+siteKey+'_'+todayDateStr()+'.csv'; a.click();
       };
     };
