@@ -478,8 +478,8 @@
   const DRIVERS = [
     { region:'高雄', code:'南高1', name:'朱家宏', leftOn:'2026-12-03', hours:'09:00-18:00',   // leftOn：12/03 已離職，之後不再出現在司機選單與統計；歷史資料保留
       tables:{
-        A:[T('商品歸倉',[2,3,4,5]),T('追加整理入倉',[3,4,5]),T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3])],
-        C:[T('商品歸倉',[2,3,4,5]),T('追加整理入倉',[3,4,5]),T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3]),T('寄黑貓',[1,2,3,4,5]),T('寄新竹物流',[1,2,3,4,5]),T('收送貨',[1,2,3,4,5])],
+        A:[T('商品歸倉',[2,3,4,5]),T('追加整理入倉',[3,4,5]),T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3])],
+        C:[T('商品歸倉',[2,3,4,5]),T('追加整理入倉',[3,4,5]),T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('寄黑貓',[1,2,3,4,5]),T('寄新竹物流',[1,2,3,4,5]),T('收送貨',[1,2,3,4,5])],
         D:[T('商品歸倉',[1,2,3,4,5]),T('寄黑貓',[1,2,3,4,5]),T('寄新竹物流',[1,2,3,4,5])]
       },
       dailyStops:[ {site:'岡山秀泰LADY店',time:'09:00-11:00',table:'A',exclude:['新品入倉','新品整理']}, {site:'左營新光店',time:'11:55-13:50',table:'C',exclude:['寄黑貓','寄新竹物流']}, {site:'高雄漢神LADY店',time:'15:25-16:55',table:'C',exclude:['寄黑貓','寄新竹物流']}, {site:'岡山秀泰LADY店',time:'17:30-18:00',table:'D'} ]
@@ -501,53 +501,53 @@
       ] }
     },
     { region:'台南', code:'南台1', name:'陳琮斌', hours:'12:00-21:00',
-      tables:{ A:[T('商品歸倉',[2,3,4,5]),T('追加整理入倉',[4,5]),T('撤貨抓貨',[1,2]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3])] },
+      tables:{ A:[T('商品歸倉',[2,3,4,5]),T('追加整理入倉',[4,5]),T('撤貨抓貨',[1,2]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3])] },
       dailyStops:[ {site:'南紡CA',time:'12:00-14:00',table:'A'}, {site:'台南南紡LADY店',time:'14:00-16:00',table:'A'}, {site:'台南FOCUS店',time:'16:30-18:00',table:'A'}, {site:'台南FOCUS大碼店',time:'19:00-21:00',table:'A'} ]
     },
     { region:'嘉義', code:'南嘉1', name:'王柏淵', hours:'09:00-18:00',
       tables:{
-        A:[T('商品歸倉',[2,3,4,5]),T('追加整理入倉',[4]),T('撤貨抓貨',[1]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3]),T('寄黑貓',[1,2,3,4,5]),T('寄新竹物流',[1,2,3,4,5])],
+        A:[T('商品歸倉',[2,3,4,5]),T('追加整理入倉',[4]),T('撤貨抓貨',[1]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('寄黑貓',[1,2,3,4,5]),T('寄新竹物流',[1,2,3,4,5])],
         B:[T('寄黑貓',[1,2,3,4,5]),T('寄新竹物流',[1,2,3,4,5])]
       },
       weeklyStops:{
         1:[{site:'嘉義秀泰店',time:'09:00-09:30',free:['收送貨']},{site:'嘉義文化一店',time:'09:40-10:10',free:['收送貨']},{site:'台南FOCUS店',time:'11:20-11:50',free:['收送貨']},{site:'台南南紡店',time:'12:10-12:30',free:['收送貨']},{site:'嘉義文化一店',time:'13:30-13:40',free:['收送貨']},{site:'嘉義秀泰店',time:'14:50-17:00',free:['寄黑貓','寄新竹物流','店務協助']},{site:'嘉義文化一店',time:'17:15-18:00',free:['店務協助']}],
-        2:[{site:'嘉義秀泰店',time:'09:00-13:00',free:['執行當周撤貨','跨區勻貨']},{site:'嘉義秀泰大碼店',time:'14:00-14:30',free:['寄貨','包貨']},{site:'嘉義文化一店',time:'14:45-18:00',free:['執行當周撤貨','跨區勻貨','追加整理入倉']}],
+        2:[{site:'嘉義秀泰店',time:'09:00-13:00',free:['執行當周撤貨','勻貨']},{site:'嘉義秀泰大碼店',time:'14:00-14:30',free:['寄貨','包貨']},{site:'嘉義文化一店',time:'14:45-18:00',free:['執行當周撤貨','勻貨','追加整理入倉']}],
         3:[{site:'嘉義秀泰店',time:'09:00-09:30',free:['收送貨']},{site:'嘉義文化一店',time:'09:40-10:10',free:['收送貨']},{site:'台南FOCUS店',time:'11:20-11:50',free:['收送貨']},{site:'台南南紡店',time:'12:10-12:30',free:['收送貨']},{site:'嘉義文化一店',time:'13:30-13:40',free:['收送貨']},{site:'嘉義秀泰店',time:'14:50-17:00',free:['寄黑貓','寄新竹物流','店務協助']},{site:'嘉義文化一店',time:'17:15-18:00',free:['店務協助']}],
         4:[{site:'嘉義秀泰店',time:'09:00-09:30',free:['收送貨']},{site:'嘉義文化一店',time:'09:40-10:10',free:['收送貨']},{site:'台南FOCUS店',time:'11:20-11:50',free:['收送貨']},{site:'台南南紡店',time:'12:10-12:30',free:['收送貨']},{site:'嘉義文化一店',time:'13:30-13:40',free:['收送貨']},{site:'嘉義秀泰店',time:'14:50-17:00',free:['寄黑貓','寄新竹物流','店務協助']},{site:'嘉義秀泰店',time:'17:15-18:00',free:['店務協助']}],
         5:[{site:'嘉義秀泰店',time:'09:00-09:30',free:['收送貨']},{site:'嘉義文化一店',time:'09:40-10:10',free:['收送貨']},{site:'台南FOCUS店',time:'11:20-11:50',free:['收送貨']},{site:'台南南紡店',time:'12:10-12:30',free:['收送貨']},{site:'嘉義文化一店',time:'13:30-13:40',free:['收送貨']},{site:'嘉義秀泰店',time:'14:50-17:00',free:['寄黑貓','寄新竹物流','店務協助']},{site:'嘉義文化一店',time:'17:15-18:00',free:['店務協助']}]
       }
     },
     { region:'桃園', code:'北桃1', name:'陳兆晏', hours:'11:00-20:00',
-      tables:{ A:[T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], B:[T('收送貨',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], C:[T('接北區補貨',[1,2,3,4,5]),T('收送貨',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])] },
-      dailyStops:[ {site:'桃園統領店/桃園統領大碼店',time:'10:30-11:00',table:'B',exclude:['撤貨抓貨']}, {site:'桃園大江店',time:'11:30-12:00',table:'C',exclude:['撤貨抓貨','區內勻貨','跨區勻貨','支援EC','新品入倉','新品整理','商品歸倉','追加整理入倉']}, {site:'桃園台茂AS店/桃園台茂店',time:'12:30-17:00',table:'A'}, {site:'桃園統領店',time:'17:30-19:30',table:'A'} ]
+      tables:{ A:[T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], B:[T('收送貨',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], C:[T('接北區補貨',[1,2,3,4,5]),T('收送貨',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])] },
+      dailyStops:[ {site:'桃園統領店/桃園統領大碼店',time:'10:30-11:00',table:'B',exclude:['撤貨抓貨']}, {site:'桃園大江店',time:'11:30-12:00',table:'C',exclude:['撤貨抓貨','勻貨','支援EC','新品入倉','新品整理','商品歸倉','追加整理入倉']}, {site:'桃園台茂AS店/桃園台茂店',time:'12:30-17:00',table:'A'}, {site:'桃園統領店',time:'17:30-19:30',table:'A'} ]
     },
     { region:'桃園', code:'北桃2', name:'陳狄獻', hours:'09:30-18:30',
-      tables:{ A:[T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], B:[T('接北區補貨',[1,2,3,4,5]),T('收送貨',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], D:[T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5]),T('收送貨',[1,2,3,4,5])] },
+      tables:{ A:[T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], B:[T('接北區補貨',[1,2,3,4,5]),T('收送貨',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], D:[T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5]),T('收送貨',[1,2,3,4,5])] },
       dailyStops:[ {site:'桃園大江店/桃園大江大碼店',time:'09:30-12:50',table:'B'}, {site:'新竹巨城LADY店',time:'14:35-17:00',table:'A'}, {site:'桃園大江店/桃園大江大碼店',time:'17:30-18:30',table:'D'} ]
     },
     { region:'台中', code:'中1', name:'王郁文', hours:'10:30-19:30',
       tables:{
-        A:[T('撤貨抓貨',[1]),T('區內勻貨',[1,2]),T('跨區勻貨',[1,2]),T('支援EC',[2,3]),T('商品歸倉',[3,4,5]),T('新品整理',[3,4]),T('新品入倉',[4]),T('整倉併袋',[5])],
+        A:[T('撤貨抓貨',[1]),T('勻貨',[1,2]),T('支援EC',[2,3]),T('商品歸倉',[3,4,5]),T('新品整理',[3,4]),T('新品入倉',[4]),T('整倉併袋',[5])],
         B:[T('收送貨',[1,2,3,4,5])],
         E:[T('寄黑貓',[1,2,3,4,5]),T('寄新竹物流',[1,2,3,4,5]),T('佶傳',[1,2,3,4,5])],
-        F:[T('撤貨抓貨',[1]),T('區內勻貨',[1,2]),T('跨區勻貨',[1,2]),T('支援EC',[2,3]),T('新品整理',[2]),T('整倉併袋',[3,4,5]),T('新品入倉',[3,4]),T('商品歸倉',[4,5])]
+        F:[T('撤貨抓貨',[1]),T('勻貨',[1,2]),T('支援EC',[2,3]),T('新品整理',[2]),T('整倉併袋',[3,4,5]),T('新品入倉',[3,4]),T('商品歸倉',[4,5])]
       },
       dailyStops:[ {site:'一中店',time:'10:40-11:00',table:'B'}, {site:'文心秀泰LADY店/文心秀泰大碼店',time:'11:20-11:30',table:'B'}, {site:'台中遠百店',time:'11:50-12:00',table:'B'}, {site:'一中LADY店',time:'12:30-13:00',table:'E'}, {site:'一中店/一中LADY店',time:'15:00-17:00',table:'A'}, {site:'遠百/逢甲(門市作業)',time:'16:20-19:30',table:'F',siteByDay:{1:'遠百(門市作業)',2:'遠百(門市作業)',3:'逢甲(門市作業)',4:'逢甲(門市作業)',5:'逢甲(門市作業)'}} ]
     },
     { region:'台中', code:'中2', name:'吳昀彥', hours:'10:30-19:30',
       tables:{
-        A:[T('撤貨抓貨',[1,2]),T('區內勻貨',[1,2]),T('跨區勻貨',[1,2]),T('支援EC',[2,3]),T('商品歸倉',[3,4,5]),T('新品整理',[3,4]),T('新品入倉',[4]),T('整倉併袋',[5]),T('濾網清潔',[5])],
+        A:[T('撤貨抓貨',[1,2]),T('勻貨',[1,2]),T('支援EC',[2,3]),T('商品歸倉',[3,4,5]),T('新品整理',[3,4]),T('新品入倉',[4]),T('整倉併袋',[5]),T('濾網清潔',[5])],
         B:[T('收送貨',[1,2,3,4,5])],
         E:[T('寄黑貓',[1,2,3,4,5]),T('寄新竹物流',[1,2,3,4,5]),T('佶傳',[1,2,3,4,5])],
-        G:[T('撤貨抓貨',[1,2]),T('區內勻貨',[1,2]),T('跨區勻貨',[1,2]),T('支援EC',[2,3]),T('新品整理',[2]),T('整倉併袋',[3,4,5]),T('新品入倉',[3]),T('商品歸倉',[4,5])]
+        G:[T('撤貨抓貨',[1,2]),T('勻貨',[1,2]),T('支援EC',[2,3]),T('新品整理',[2]),T('整倉併袋',[3,4,5]),T('新品入倉',[3]),T('商品歸倉',[4,5])]
       },
       dailyStops:[ {site:'一中店',time:'10:50-11:05',table:'B'}, {site:'台中漢神店',time:'11:25-11:45',table:'B'}, {site:'逢甲店',time:'12:05-12:15',table:'B'}, {site:'一中LADY店',time:'12:50-13:20',table:'E'}, {site:'一中大碼店/一中r.fav店',time:'15:00-17:00',table:'A',exclude:['支援EC'],storeOptions:['一中r.fav店','一中CHIC.A店']}, {site:'台中漢神店',time:'17:20-19:30',table:'G'} ]
     },
     { region:'台北', code:'北1', name:'林柏均', hours:'依當日排程',
       tables:{},
       weeklyStops:{
-        1:[{site:'南西AS店/南西LADY店',time:'10:30-13:00',free:['追加整理入倉','撤貨抓貨']},{site:'南西AS店/南西LADY店',time:'13:00-15:30',free:['區內勻貨']},{site:'中山一店',time:'16:50-19:30',free:['區內勻貨']}],
-        2:[{site:'南西AS店/南西LADY店',time:'10:30-13:00',free:['追加整理入倉','撤貨抓貨']},{site:'南西AS店/南西LADY店',time:'13:00-15:30',free:['跨區勻貨','撤貨抓貨']},{site:'中山一店',time:'16:50-19:30',free:['跨區勻貨','撤貨抓貨']}],
+        1:[{site:'南西AS店/南西LADY店',time:'10:30-13:00',free:['追加整理入倉','撤貨抓貨']},{site:'南西AS店/南西LADY店',time:'13:00-15:30',free:['勻貨']},{site:'中山一店',time:'16:50-19:30',free:['勻貨']}],
+        2:[{site:'南西AS店/南西LADY店',time:'10:30-13:00',free:['追加整理入倉','撤貨抓貨']},{site:'南西AS店/南西LADY店',time:'13:00-15:30',free:['勻貨','撤貨抓貨']},{site:'中山一店',time:'16:50-19:30',free:['勻貨','撤貨抓貨']}],
         3:[{site:'中山一店',time:'09:30-12:30',free:['撤貨抓貨','新品整理','新品入倉']},{site:'南西r.fav店',time:'12:40-14:00',free:['新品整理']},{site:'南西r.fav店',time:'15:00-17:30',free:['新品整理','新品入倉','整倉併袋']},{site:'南西AS店/南西LADY店',time:'17:30-18:30',free:['支援EC']}],
         4:[{site:'南西AS店/南西LADY店',time:'09:30-13:30',free:['新品整理','新品入倉','整倉併袋']},{site:'南西AS店/南西LADY店',time:'14:40-17:20',free:['新品庫存移至外倉','外倉整倉']},{site:'中山一店',time:'17:30-18:30',free:['撤貨抓貨','支援EC','濾網清潔']}],
         5:[{site:'台北倉／門市',time:'09:30-18:30',choice:[{label:'台北倉（沒有發追加）',site:'台北倉',free:['整理下周新品','整理新展店商品']},{label:'門市①（有發追加）',stores:['南西AS店','中山一店','南西LADY店','南西r.fav店','敦南LADY店'],free:['追加整理入倉']},{label:'門市②（有發追加）',stores:['南西AS店','中山一店','南西LADY店','南西r.fav店','敦南LADY店'],free:['追加整理入倉']},{label:'門市③（有發追加）',stores:['南西AS店','中山一店','南西LADY店','南西r.fav店','敦南LADY店'],free:['追加整理入倉']}]},{site:'加站：其他門市①',time:'機動加站',free:['追加整理入倉','商品歸倉'],optional:true,storeOptions:['南西AS店','中山一店','南西LADY店','南西r.fav店','敦南LADY店']},{site:'加站：其他門市②',time:'機動加站',free:['追加整理入倉','商品歸倉'],optional:true,storeOptions:['南西AS店','中山一店','南西LADY店','南西r.fav店','敦南LADY店']}]
@@ -555,8 +555,8 @@
     },
     { region:'台北', code:'北2', name:'朱銘澤', hours:'依當日排程',
       tables:{ C:[T('商品歸倉',[4]),T('新品入倉',[4]),T('新品整理',[4])],
-        A:[T('商品歸倉',[1,2,3,4,5]),T('追加整理入倉',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3,5]),T('濾網清潔',[2,3])],
-        S:[T('商品歸倉',[1,2,3,4,5]),T('追加整理入倉',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3,4]),T('新品整理',[3,4,5]),T('濾網清潔',[2,3])] },
+        A:[T('商品歸倉',[1,2,3,4,5]),T('追加整理入倉',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3,5]),T('濾網清潔',[2,3])],
+        S:[T('商品歸倉',[1,2,3,4,5]),T('追加整理入倉',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3,4]),T('新品整理',[3,4,5]),T('濾網清潔',[2,3])] },
       weeklyStops:{
         1:[{site:'大安店',time:'10:30-12:00',table:'A'},{site:'敦南AS店/敦南LADY店',time:'15:40-19:30',table:'A'},{site:'支援南西區',time:'機動支援',table:'S',optional:true,storeOptions:['南西AS店','南西LADY店','南西r.fav店','中山一店']}],
         2:[{site:'大安店',time:'10:30-12:00',table:'A'},{site:'敦南AS店/敦南LADY店',time:'15:40-19:30',table:'A'},{site:'支援南西區',time:'機動支援',table:'S',optional:true,storeOptions:['南西AS店','南西LADY店','南西r.fav店','中山一店']}],
@@ -567,7 +567,7 @@
     },
     { region:'台北', code:'北3', name:'賴昱誠', hours:'依當日排程',
       tables:{
-        A:[T('商品歸倉',[1,2,3,4]),T('追加整理入倉',[1,2]),T('撤貨抓貨',[1,2]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品整理',[3,4]),T('整倉併袋',[3])],
+        A:[T('商品歸倉',[1,2,3,4]),T('追加整理入倉',[1,2]),T('撤貨抓貨',[1,2]),T('勻貨',[1,2]),T('新品整理',[3,4]),T('整倉併袋',[3])],
         B:[T('新品整理',[4])],
         C:[T('追加整理入倉',[5]),T('商品歸倉',[5])]
       },
@@ -639,7 +639,7 @@
     });
   }
   // 台中區：司機可以在每一站自己加臨時工作（不固定每天每站都有），常用的兩項放在快速選項
-  const EXTRA_QUICK = ['門市臨時指派','商品歸倉','追加整理入倉','撤貨抓貨','區內勻貨','跨區勻貨','新品入倉','新品整理','整倉併袋','濾網清潔','支援EC','抓no show'];
+  const EXTRA_QUICK = ['門市臨時指派','商品歸倉','追加整理入倉','撤貨抓貨','勻貨','新品入倉','新品整理','整倉併袋','濾網清潔','支援EC','抓no show'];
   const extraAllowed = d => !!(d && !d.noSchedule); // 所有物流同仁、每一站都可以自己加臨時工作
   // 登記型工作：除了完成/未完成/不適用，還要登記「店家／箱數／件數」（可多筆）
   const REGISTRY_TASKS = ['整理下周新品','整理新展店商品'];
@@ -647,10 +647,11 @@
   // 登記「箱／袋／件」三格的工作
   const QTY3_TASKS = ['商品歸倉','追加整理入倉','新品整理'];
   // 登記「件數」（－＋計數器）的工作；撤貨類（名稱含「撤」）本來就有
-  const PIECES_TASKS = ['區內勻貨','跨區勻貨','支援EC'];
+  const PIECES_TASKS = ['勻貨','區內勻貨','跨區勻貨','支援EC'];
+  const isTransferTask = n => ['勻貨','區內勻貨','跨區勻貨'].includes(n||'');
   const hasPiecesInput = n => /撤/.test(n||'') || PIECES_TASKS.includes(n);
   // 店務協助：可從所有工作項目挑選（挑了就會出現該項目的登記欄位）
-  const HELP_PICK_TASKS = ['商品歸倉','追加整理入倉','撤貨抓貨','區內勻貨','跨區勻貨','新品入倉','新品整理','收送貨','整倉併袋','濾網清潔','支援EC','接北區補貨'];
+  const HELP_PICK_TASKS = ['商品歸倉','追加整理入倉','撤貨抓貨','勻貨','新品入倉','新品整理','收送貨','整倉併袋','濾網清潔','支援EC','接北區補貨'];
   function allStoreNames(){
     const set = new Set();
     DRIVERS.forEach(d=>{
@@ -676,7 +677,7 @@
     return base;
   }
   // 反灰規則（來源：各站不適用工作項目_考慮反灰.xlsx 第二版）：[司機, 站點, [時段], 工作項目, 星期(null=全)]；該站該項目預設反灰，有做才計分
-  const GRAY_RULES = [["朱家宏","岡山秀泰LADY店",["09:00-11:00"],"區內勻貨",[1]],["朱家宏","岡山秀泰LADY店",["09:00-11:00"],"跨區勻貨",[2]],["朱家宏","左營新光店",["11:55-13:50"],"商品歸倉",[2]],["朱家宏","高雄漢神LADY店",["15:25-16:55"],"商品歸倉",[2]],["朱家宏","岡山秀泰LADY店",["09:00-11:00"],"追加整理入倉",[3,4,5]],["朱家宏","左營新光店",["11:55-13:50"],"追加整理入倉",[3]],["朱家宏","高雄漢神LADY店",["15:25-16:55"],"追加整理入倉",[3]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"區內勻貨",[1]],["陳兆晏","桃園統領店",["17:30-19:30"],"區內勻貨",[1]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"跨區勻貨",[2]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"支援EC",[2,3]],["陳兆晏","桃園台茂AS店/桃園台茂店",["12:30-17:00"],"支援EC",[2,3]],["陳兆晏","桃園統領店",["17:30-19:30"],"支援EC",[2,3]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"新品入倉",[3]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"新品整理",[3]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"商品歸倉",[4,5]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"追加整理入倉",[5]],["王郁文","遠百(門市作業)",["16:20-19:30"],"撤貨抓貨",[1]],["王郁文","遠百(門市作業)",["16:20-19:30"],"區內勻貨",[1,2]],["王郁文","遠百(門市作業)",["16:20-19:30"],"跨區勻貨",[1,2]],["王郁文","一中店/一中LADY店",["15:00-17:00"],"支援EC",[2,3]],["王郁文","遠百(門市作業)",["16:20-19:30"],"支援EC",[2]],["王郁文","一中店/一中LADY店",["15:00-17:00"],"商品歸倉",[3,4]],["吳昀彥","台中漢神店",["17:20-19:30"],"撤貨抓貨",[1,2]],["吳昀彥","台中漢神店",["17:20-19:30"],"跨區勻貨",[1,2]],["吳昀彥","台中漢神店",["17:20-19:30"],"支援EC",[2,3]]];
+  const GRAY_RULES = [["朱家宏","岡山秀泰LADY店",["09:00-11:00"],"勻貨",[1]],["朱家宏","岡山秀泰LADY店",["09:00-11:00"],"勻貨",[2]],["朱家宏","左營新光店",["11:55-13:50"],"商品歸倉",[2]],["朱家宏","高雄漢神LADY店",["15:25-16:55"],"商品歸倉",[2]],["朱家宏","岡山秀泰LADY店",["09:00-11:00"],"追加整理入倉",[3,4,5]],["朱家宏","左營新光店",["11:55-13:50"],"追加整理入倉",[3]],["朱家宏","高雄漢神LADY店",["15:25-16:55"],"追加整理入倉",[3]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"勻貨",[1]],["陳兆晏","桃園統領店",["17:30-19:30"],"勻貨",[1]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"勻貨",[2]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"支援EC",[2,3]],["陳兆晏","桃園台茂AS店/桃園台茂店",["12:30-17:00"],"支援EC",[2,3]],["陳兆晏","桃園統領店",["17:30-19:30"],"支援EC",[2,3]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"新品入倉",[3]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"新品整理",[3]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"商品歸倉",[4,5]],["陳兆晏","桃園統領店/桃園統領大碼店",["10:30-11:00"],"追加整理入倉",[5]],["王郁文","遠百(門市作業)",["16:20-19:30"],"撤貨抓貨",[1]],["王郁文","遠百(門市作業)",["16:20-19:30"],"勻貨",[1,2]],["王郁文","遠百(門市作業)",["16:20-19:30"],"勻貨",[1,2]],["王郁文","一中店/一中LADY店",["15:00-17:00"],"支援EC",[2,3]],["王郁文","遠百(門市作業)",["16:20-19:30"],"支援EC",[2]],["王郁文","一中店/一中LADY店",["15:00-17:00"],"商品歸倉",[3,4]],["吳昀彥","台中漢神店",["17:20-19:30"],"撤貨抓貨",[1,2]],["吳昀彥","台中漢神店",["17:20-19:30"],"勻貨",[1,2]],["吳昀彥","台中漢神店",["17:20-19:30"],"支援EC",[2,3]]];
   function grayNamesFor(driver, stop, weekday){
     const out = (stop.gray && stop.gray[weekday]) ? stop.gray[weekday].slice() : [];
     GRAY_RULES.forEach(r=>{ if(r[0]===driver.name && (r[1]===stop.site || r[1].split('/').includes(stop.site)) && r[2].includes(stop.origTime||stop.time) && (!r[4] || r[4].includes(weekday))) out.push(r[3]); });
@@ -857,6 +858,7 @@
       checkinsLoadedOnce = true;
       lastLoadedAt = new Date();
     }catch(e){ allCheckins = allCheckins || []; console.error(e); }
+    loadTransferPlan();
     loadWithdrawPlan();   // 背景載入商控撤貨資料（讀雲端硬碟較慢），不卡住畫面；先用今天已存的快取
     try{
       const res2 = await fetch(APPS_SCRIPT_URL + '?action=overrides');
@@ -1536,9 +1538,30 @@
     }catch(e){ console.error(e); }
     try{ const c = localStorage.getItem(ck); if(c) withdrawPlan = JSON.parse(c) || {}; const mt = localStorage.getItem(ck+'_meta'); if(mt) withdrawMeta = JSON.parse(mt); }catch(e){}
   }
-  function plannedKey(stop, st){
+  let transferPlan = {}; 
+  let transferMeta = { source:'', fileDate:'', hasItems:false, codes:{}, raw:{}, ratio:0 }; 
+  async function loadTransferPlan(){
+    if(!WITHDRAW_URL) return;
+    const date = todayDateStr();
+    const ck = 'tf_plan_'+date;
+    try{ const c0 = localStorage.getItem(ck); if(c0){ transferPlan = JSON.parse(c0) || {}; const m0 = localStorage.getItem(ck+'_meta'); if(m0) transferMeta = JSON.parse(m0); } }catch(e){}
+    try{
+      const res = await fetch(WITHDRAW_URL + '?action=transfer&date=' + encodeURIComponent(date));
+      const j = await res.json();
+      if(j && j.success && Array.isArray(j.items)){
+        const m = {}, cd = {}, raw = {}; j.items.forEach(it=>{ if(it && it.site){ const k = String(it.site).trim(); m[k] = Number(it.qty)||0; cd[k] = it.codes||[]; raw[k] = (it.rawQty==null) ? null : Number(it.rawQty); } });
+        transferPlan = m;
+        transferMeta = { source:j.source||'', fileDate:j.fileDate||'', hasItems:!!j.hasItems, codes:cd, raw, ratio:Number(j.tableRatio)||0 };
+        try{ localStorage.setItem(ck, JSON.stringify(m)); localStorage.setItem(ck+'_meta', JSON.stringify(transferMeta)); }catch(e){}
+        return;
+      }
+    }catch(e){ console.error(e); }
+    try{ const c = localStorage.getItem(ck); if(c) transferPlan = JSON.parse(c) || {}; const mt = localStorage.getItem(ck+'_meta'); if(mt) transferMeta = JSON.parse(mt); }catch(e){}
+  }
+  function plannedKey(stop, st, plan){
+    plan = plan || withdrawPlan;
     const names = [st && st.selectedStore, st && st.site, stop && stop.site];
-    for(const n of names){ if(n && Object.prototype.hasOwnProperty.call(withdrawPlan, String(n).trim())) return String(n).trim(); }
+    for(const n of names){ if(n && Object.prototype.hasOwnProperty.call(plan, String(n).trim())) return String(n).trim(); }
     return null;
   }
   // 抓貨清單：物流依「款號／顏色／尺寸／件數」抓貨，可勾選已抓、搜尋、下載 CSV（勾選狀態只存在這支手機，依日期＋門市）
@@ -1593,9 +1616,61 @@
     };
     draw();
   }
+  async function openTransferList(siteKey){
+    const codes = (transferMeta.codes && transferMeta.codes[siteKey]) || [];
+    let bg = document.getElementById('tfListBg');
+    if(!bg){ bg = document.createElement('div'); bg.id='tfListBg'; bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:flex-end;justify-content:center;'; document.body.appendChild(bg); }
+    const close = ()=>{ bg.style.display='none'; };
+    bg.style.display='flex';
+    const box = (inner)=>{ bg.innerHTML = `<div style="background:var(--panel,#fff);color:var(--text,#222);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px;">${inner}</div>`; };
+    box(`<div style="padding:30px;text-align:center;">載入勻貨清單中…</div>`);
+    bg.onclick = e=>{ if(e.target===bg) close(); };
+    let stores = [], source = transferMeta.source, fdate = transferMeta.fileDate;
+    const ck = 'tf_items_'+todayDateStr()+'_'+codes.join(',');
+    try{
+      const res = await fetch(WITHDRAW_URL + '?action=transferitems&date=' + encodeURIComponent(todayDateStr()) + '&codes=' + encodeURIComponent(codes.join(',')));
+      const j = await res.json(); if(!j || !j.success) throw new Error('bad');
+      stores = j.stores || []; source = j.source || source; fdate = j.fileDate || fdate;
+      try{ localStorage.setItem(ck, JSON.stringify({stores,source,fdate})); }catch(e){}
+    }catch(e){
+      try{ const c = JSON.parse(localStorage.getItem(ck)||'null'); if(c){ stores=c.stores; source=c.source; fdate=c.fdate; } }catch(e2){}
+    }
+    const rows = stores.flatMap(s=>(s.rows||[]).map(r=>({code:s.code, r})));
+    if(!rows.length){ box(`<div style="padding:20px;text-align:center;">目前沒有這間店的勻貨明細。<br><span style="font-size:13px;color:var(--text-mute,#888);">可能是勻貨檔案還沒放進雲端硬碟，或網路不通。</span></div><button class="btn" id="tfClose" style="width:100%;margin-top:10px;">關閉</button>`); $('tfClose').onclick=close; return; }
+    const pk = 'tf_picked_'+todayDateStr()+'_'+codes.join(',');
+    let picked = {}; try{ picked = JSON.parse(localStorage.getItem(pk)||'{}'); }catch(e){}
+    const total = rows.reduce((s,o)=>s+(Number(o.r[6])||0),0);
+    let q = '', hideDone = false;
+    const rid = o => o.code+'|'+o.r[0]+'|'+o.r[7];
+    const draw = ()=>{
+      const list = rows.filter(o=>{ if(hideDone && picked[rid(o)]) return false; if(!q) return true; return (o.r[3]+' '+o.r[4]+' '+o.r[5]+' '+o.r[7]).toLowerCase().includes(q); });
+      const groups = {}; list.forEach(o=>{ const g=(o.r[0]?'轉入：'+o.r[0]:'未指定轉入店'); (groups[g]=groups[g]||[]).push(o); });
+      const pickedQty = rows.filter(o=>picked[rid(o)]).reduce((s,o)=>s+(Number(o.r[6])||0),0);
+      box(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:700;font-size:16px;">${escapeHtml(siteKey)} 勻貨清單</div><button class="btn" id="tfClose" style="padding:6px 12px;">關閉</button></div>
+        <div style="font-size:12.5px;color:var(--text-mute,#888);margin:4px 0 8px;">資料：${escapeHtml(source||'')}${fdate?'（'+escapeHtml(fdate)+'）':''}　·　共 <b>${total}</b> 件　·　已抓 <b>${pickedQty}</b> 件</div>
+        <div style="display:flex;gap:6px;margin-bottom:8px;"><input id="tfQ" type="search" placeholder="搜尋款號／顏色／尺寸／條碼" value="${escapeHtml(q)}" style="flex:1;padding:9px;border:1px solid var(--line,#ddd);border-radius:8px;font:inherit;"><button class="btn" id="tfHide" style="padding:6px 10px;">${hideDone?'顯示全部':'隱藏已抓'}</button><button class="btn" id="tfCsv" style="padding:6px 10px;">下載</button></div>
+        ${Object.keys(groups).sort().map(g=>`<div style="font-weight:700;margin:10px 0 4px;padding:4px 8px;background:var(--panel-2,#f2f2f2);border-radius:6px;">${escapeHtml(g)}　<span style="font-weight:400;">${groups[g].reduce((s,o)=>s+(Number(o.r[6])||0),0)} 件</span></div>
+          ${groups[g].map(o=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:7px 4px;border-bottom:1px solid var(--line,#eee);${picked[rid(o)]?'opacity:.45;':''}">
+            <input type="checkbox" data-tfp="${escapeHtml(rid(o))}" ${picked[rid(o)]?'checked':''} style="width:22px;height:22px;margin-top:2px;">
+            <span style="flex:1;min-width:0;"><b>${escapeHtml(o.r[3])}</b>　${escapeHtml(o.r[4])}　${escapeHtml(o.r[5])}<br><span style="font-size:12px;color:var(--text-mute,#888);">${escapeHtml(o.r[2])}　${escapeHtml(o.r[7])}</span></span>
+            <span style="font-weight:700;font-size:18px;${Number(o.r[6])<0?'color:var(--red,#c00);':''}">×${o.r[6]}</span></label>`).join('')}`).join('')}`);
+      $('tfClose').onclick = close;
+      const qi = $('tfQ'); qi.oninput = ()=>{ q = qi.value.trim().toLowerCase(); const pos=qi.selectionStart; draw(); const n=$('tfQ'); n.focus(); n.setSelectionRange(pos,pos); };
+      $('tfHide').onclick = ()=>{ hideDone=!hideDone; draw(); };
+      bg.querySelectorAll('[data-tfp]').forEach(cb=>cb.onchange=()=>{ picked[cb.dataset.tfp] = cb.checked ? 1 : 0; try{ localStorage.setItem(pk, JSON.stringify(picked)); }catch(e){} draw(); });
+      $('tfCsv').onclick = ()=>{
+        const esc = v => '"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+        const csv = '\ufeff'+[['轉出店代碼','轉入店','','類別','款號','顏色','尺寸','件數','條碼','已抓'],...rows.map(o=>[o.code,...o.r.slice(0,8),picked[rid(o)]?'V':''])].map((a,i)=>a.map((v,ci)=> (i>0 && ci===8 && /^\d+$/.test(String(v))) ? '="'+v+'"' : esc(v)).join(',')).join('\r\n');
+        const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download = '勻貨清單_'+siteKey+'_'+todayDateStr()+'.csv'; a.click();
+      };
+    };
+    draw();
+  }
+  document.addEventListener('click', e=>{ const b = e.target.closest && e.target.closest('[data-tflist]'); if(b) openTransferList(b.getAttribute('data-tflist')); });
   document.addEventListener('click', e=>{ const b = e.target.closest && e.target.closest('[data-wdlist]'); if(b) openWithdrawList(b.getAttribute('data-wdlist')); });
   // 撤貨本週累計：同一位司機、同一門市，本週一～昨天自己填的「實際撤出件數」加總
-  function weekPriorPieces(driver, key, todayStr){
+  function weekPriorPieces(driver, key, todayStr, kind){
+    const isT = kind==='t', isTask = isT ? isTransferTask : isWithdrawTask, plan = isT ? transferPlan : withdrawPlan;
     let sum = 0;
     try{
       const mon = mondayOfWeek(todayStr);
@@ -1614,20 +1689,21 @@
         const stops = getStopsFor(driver, dt.getDay(), ds) || [];
         (state.stops||[]).forEach((sst,i)=>{
           if(!sst || !sst.tasks) return;
-          if(plannedKey(stops[i], sst)!==key) return;
+          if(plannedKey(stops[i], sst, plan)!==key) return;
           Object.keys(sst.tasks).forEach(tn=>{
             const r = sst.tasks[tn];
-            if(isWithdrawTask(tn) && r && typeof r.pieces==='number') sum += r.pieces;
+            if(isTask(tn) && r && typeof r.pieces==='number') sum += r.pieces;
           });
         });
       }
     }catch(e){ console.error(e); }
     return sum;
   }
-  function plannedPieces(stop, st){
+  function plannedPieces(stop, st, plan){
+    plan = plan || withdrawPlan;
     const names = [st && st.selectedStore, st && st.site, stop && stop.site];
     for(const n of names){
-      if(n && Object.prototype.hasOwnProperty.call(withdrawPlan, String(n).trim())) return withdrawPlan[String(n).trim()];
+      if(n && Object.prototype.hasOwnProperty.call(plan, String(n).trim())) return plan[String(n).trim()];
     }
     return null;
   }
@@ -1705,16 +1781,19 @@
       let piecesHtml = '';
       if(!shipCarrier && hasPiecesInput(t.name)){
         const pv = (typeof rec.pieces==='number') ? rec.pieces : '';
-        const plan = isWithdrawTask(t.name) ? plannedPieces(stop, st) : null;
-        const pKey = (plan===null) ? null : plannedKey(stop, st);
-        const listBtn = (pKey && withdrawMeta.hasItems && (withdrawMeta.codes[pKey]||[]).length) ? `<button type="button" class="scanbtn" data-wdlist="${escapeHtml(pKey)}" style="margin-left:8px;">📋 抓貨清單</button>` : '';
-        const hasRaw = (plan!==null && pKey && withdrawMeta.ratio && withdrawMeta.raw && withdrawMeta.raw[pKey]!=null);
-        const planLine = (plan===null) ? '' : (hasRaw
+        const isTf = isTransferTask(t.name);
+        const plan = isWithdrawTask(t.name) ? plannedPieces(stop, st) : (isTf ? plannedPieces(stop, st, transferPlan) : null);
+        const pKey = (plan===null) ? null : plannedKey(stop, st, isTf ? transferPlan : withdrawPlan);
+        const listBtn = isTf ? ((pKey && transferMeta.hasItems && (transferMeta.codes[pKey]||[]).length) ? `<button type="button" class="scanbtn" data-tflist="${escapeHtml(pKey)}" style="margin-left:8px;">📋 勻貨清單</button>` : '') : (pKey && withdrawMeta.hasItems && (withdrawMeta.codes[pKey]||[]).length) ? `<button type="button" class="scanbtn" data-wdlist="${escapeHtml(pKey)}" style="margin-left:8px;">📋 抓貨清單</button>` : '';
+        const hasRaw = (!isTf && plan!==null && pKey && withdrawMeta.ratio && withdrawMeta.raw && withdrawMeta.raw[pKey]!=null);
+        const planLine = (plan===null) ? '' : (isTf
+          ? `<div class="plan">商控通知：本店本週需勻出 <b>${plan}</b> 件（區內＋跨區）${listBtn}${transferMeta.fileDate?`<div style="font-size:11.5px;color:var(--text-mute);margin-top:3px;">資料日期 ${escapeHtml(transferMeta.fileDate)}</div>`:''}</div>`
+          : hasRaw
           ? `<div class="plan">商控通知：商控總量 <b>${withdrawMeta.raw[pKey]}</b> 件，預估檯面：<b>${withdrawMeta.raw[pKey]-plan}</b> 件（物流不用處理）<div style="margin-top:3px;">本店需撤出 <b>${plan}</b> 件${listBtn}</div>${withdrawMeta.fileDate?`<div style="font-size:11.5px;color:var(--text-mute);margin-top:3px;">資料日期 ${escapeHtml(withdrawMeta.fileDate)}</div>`:''}</div>`
           : `<div class="plan">商控通知：本店需撤出 <b>${plan}</b> 件${listBtn}${withdrawMeta.fileDate?`<div style="font-size:11.5px;color:var(--text-mute);margin-top:3px;">資料日期 ${escapeHtml(withdrawMeta.fileDate)}</div>`:''}</div>`);
         let diffLine = '';
-        if(plan!==null && isWithdrawTask(t.name)){
-          const prior = weekPriorPieces(currentDriver, pKey, todayDateStr());
+        if(plan!==null && (isWithdrawTask(t.name) || isTf)){
+          const prior = weekPriorPieces(currentDriver, pKey, todayDateStr(), isTf?'t':'w');
           const cum = prior + (typeof rec.pieces==='number' ? rec.pieces : 0);
           const remain = plan - cum;
           const reached = cum >= plan && plan > 0;
@@ -1724,7 +1803,7 @@
         }
         piecesHtml = `<div class="piecesrow" data-pieces-task="${escapeHtml(t.name)}" data-planned="${plan===null?'':plan}">
           ${planLine}
-          <div class="plabel">${isWithdrawTask(t.name) ? '實際撤出件數' : '件數'}</div>
+          <div class="plabel">${isWithdrawTask(t.name) ? '實際撤出件數' : (isTf ? '實際勻出件數' : '件數')}</div>
           <button type="button" data-pc="-1" ${dis}>－</button>
           <input type="number" inputmode="numeric" min="0" step="1" value="${pv}" placeholder="0" data-pieces-input="${escapeHtml(t.name)}" ${dis}>
           <button type="button" data-pc="1" ${dis}>＋</button>
