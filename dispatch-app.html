@@ -474,8 +474,9 @@
   // ============ DRIVER DATA ============
   function T(name, days){ return {name, days}; }
   const REGION_ORDER = ['台北','桃園','台中','嘉義','台南','高雄'];
+  const isActiveDriver = (d, ymd) => !d.leftOn || (ymd || todayDateStr()) <= d.leftOn;
   const DRIVERS = [
-    { region:'高雄', code:'南高1', name:'朱家宏', hours:'09:00-18:00',
+    { region:'高雄', code:'南高1', name:'朱家宏', leftOn:'2026-12-03', hours:'09:00-18:00',   // leftOn：12/03 已離職，之後不再出現在司機選單與統計；歷史資料保留
       tables:{
         A:[T('商品歸倉',[2,3,4,5]),T('追加整理入倉',[3,4,5]),T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3])],
         C:[T('商品歸倉',[2,3,4,5]),T('追加整理入倉',[3,4,5]),T('撤貨抓貨',[1,2,3]),T('區內勻貨',[1]),T('跨區勻貨',[2]),T('新品入倉',[3]),T('新品整理',[3]),T('寄黑貓',[1,2,3,4,5]),T('寄新竹物流',[1,2,3,4,5]),T('收送貨',[1,2,3,4,5])],
@@ -732,9 +733,9 @@
   // ============ HOME ============
   function renderHome(){
     $('homeDate').textContent = fmtDateDisplay();
-    const regions = [...new Set(DRIVERS.map(d=>d.region))].sort((a,b)=> REGION_ORDER.indexOf(a) - REGION_ORDER.indexOf(b));
+    const regions = [...new Set(DRIVERS.filter(d=>isActiveDriver(d)).map(d=>d.region))].sort((a,b)=> REGION_ORDER.indexOf(a) - REGION_ORDER.indexOf(b));
     $('regionGrid').innerHTML = regions.map(r=>{
-      const count = DRIVERS.filter(d=>d.region===r).length;
+      const count = DRIVERS.filter(d=>d.region===r && isActiveDriver(d)).length;
       return `<div class="regioncard" data-region="${r}"><div class="rn">${r}</div><div class="rc">${count} 位司機</div></div>`;
     }).join('');
     document.querySelectorAll('.regioncard').forEach(c=>{
@@ -776,7 +777,7 @@
   }
   let regionPick = null;   // 正在選休假類別的司機名字
   function renderRegionList(){
-    const list = DRIVERS.filter(d=>d.region===currentRegion);
+    const list = DRIVERS.filter(d=>d.region===currentRegion && isActiveDriver(d));
     const leaveN = list.filter(d=>{const l=driverLeaveToday(d);return l && !isSupportLeave(l);}).length, supportN = list.filter(d=>isSupportLeave(driverLeaveToday(d))).length;
     const btnCss = 'font-size:12.5px; font-weight:700; padding:7px 12px; border-radius:10px; border:1px solid var(--accent-2); background:var(--panel); color:var(--accent-2); cursor:pointer; font-family:var(--font-body); white-space:nowrap;';
     $('regionDriverList').innerHTML = ((leaveN||supportN) ? `<div class="hint" style="margin:0 0 10px; font-size:12.5px; color:var(--text-mute);">${leaveN?`今天休假：${leaveN} 人（${LEAVE_TYPES.map(t=>t+' '+list.filter(d=>{const l=driverLeaveToday(d);return l&&l.type===t;}).length).join('、')}）`:''}${leaveN&&supportN?'　':''}${supportN?`支援開店閉店業務：${supportN} 人`:''}</div>` : '') + list.map(d=>{
@@ -2387,7 +2388,7 @@
   }
 
   function buildWeeklyTable(weekDates){
-    const rows = DRIVERS.filter(d=>!d.noSchedule).map(d=>{
+    const rows = DRIVERS.filter(d=>!d.noSchedule && isActiveDriver(d, weekDates[0])).map(d=>{
       let totalTasks=0, doneCount=0, weightedSum=0, lateCount=0, naCount=0, allTasksCount=0;
       const dayPct = [];
       weekDates.forEach((dateStr, idx)=>{
@@ -2545,7 +2546,7 @@
   const pctOf = (done, partial) => (done+partial) ? Math.round(done/(done+partial)*100) : '';
   function buildExportSheets(dates){
     const D = collectExport(dates);
-    const drivers = DRIVERS.filter(x=>!x.noSchedule && x.name!=='NANA');
+    const drivers = DRIVERS.filter(x=>!x.noSchedule && x.name!=='NANA' && isActiveDriver(x, dates[0]));
     const sheets = [];
     // 1 每位司機
     const h1 = ['司機','區域','有回報天數','休假天數','站數','有到站','完成','部分','不適用','完成比例%（不含不適用）','加權完成度%（部分依實際填寫%）','晚到站數(>'+LATE_TOLERANCE_MIN+'分)','到站未離店','送貨箱數','送貨袋數','工作件數（撤貨／勻貨／支援）','歸倉類箱數','歸倉類袋數','歸倉類件數','寄黑貓箱數','寄新竹箱數','寄佶傳箱數','行駛里程(km)'];
