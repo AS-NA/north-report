@@ -604,7 +604,8 @@
   ];
   // 臨時改派：指定日期區間內，某位司機的當天排程整個換成 stops（過了 to 日期自動恢復原排程，不用再上傳）
   const SCHEDULE_OVERRIDES = [
-    { name:'陳狄獻', from:'2026-11-30', to:'2026-12-04', note:'暫時整天支援新竹巨城（週一～週五）', stops:[ {site:'新竹巨城LADY店', time:'09:30-18:30', table:'A'} ] }
+    { name:'陳狄獻', from:'2026-11-30', to:'2026-12-04', note:'暫時整天支援新竹巨城（週一～週五）', stops:[ {site:'新竹巨城LADY店', time:'09:30-18:30', table:'A'} ] },
+    { name:'陳狄獻', from:'2026-12-07', to:'2026-12-11', note:'整週支援新竹巨城（週一～週五，12/7～12/11）', stops:[ {site:'新竹巨城LADY店', time:'09:30-18:30', table:'A'} ] }
   ];
   function activeOverride(d, ctx){ const t = (typeof ctx==='string' && /^\d{4}-\d{2}-\d{2}$/.test(ctx)) ? ctx : todayDateStr(); return SCHEDULE_OVERRIDES.find(x=>x.name===d.name && t>=x.from && t<=x.to) || null; }
   function activeShift(d){ const t = todayDateStr(); return SCHEDULE_SHIFTS.find(x=>x.name===d.name && t>=x.from) || null; }
