@@ -464,6 +464,7 @@
   // 行駛距離資料來源（leg-api-apps-script.gs 部署後的網址）；留空＝匯出報表不含行駛距離
   const LEGS_URL = '';
   const SIGNOFF_URL = 'https://script.google.com/macros/s/AKfycbw7ra5Idl7sRaKyb-XJViYNI2pM-qtjWQxjtvFirJnlr3rGDHpGNy6cj8SyWt9XgwS9/exec';  // 門市簽核（空字串＝報表不含簽核）
+  let exportPlans = null;   // 匯出用：每週的商控目標 {週一日期:{w:{店:{qty,raw}}, t:{店:{qty}}}}（null＝沒載入）
   let exportSign = null;   // null＝未載入（報表不含簽核欄）；{} 起＝已載入 key: 日期|司機|時段 → [{store,manager,task,result,reason}]
   let exportLegs = {};   // key: 日期|司機|站序 → {km, gmin, act, state}
   // 固定行駛距離（公里）：key = 司機|星期(1-5)|站序（＝從上一站到這一站）。路線調整時更新這張表。
@@ -2740,6 +2741,34 @@
       rs.push([],['全部簽核率',tv?Math.round(ts/tv*100)+'%':'—','（已簽核含有異議；未簽核＝有到站但該門市尚未簽核；合併站每間門市各算一次）']);
       sheets.push(['簽核統計', rs, [24,16,12,12,10,12]]);
     }
+    if(exportPlans){   // 撤貨／勻貨：本週累計 vs 商控目標（所有司機加總，並列出各司機件數）
+      const rw = [['週（週一）','類型','門市','商控目標(件)','實際累計(件)','達成率','狀態','各司機登記件數']];
+      const wkOf = ds => dateStrFromDate(mondayOfWeek(ds));
+      const acc = {};   // 週|類型|門市 -> {tot, by:{司機:件}}
+      D.tasks.forEach(t=>{
+        const tn = t[6], pcs = t[11]; if(typeof pcs!=='number') return;
+        const kind = /撤/.test(tn) ? 'w' : (isTransferTask(tn) ? 't' : null); if(!kind) return;
+        const wk = wkOf(t[0]), plan = (exportPlans[wk]||{})[kind] || {};
+        let site = String(t[5]||'').trim();
+        if(!Object.prototype.hasOwnProperty.call(plan, site)){ const hit = site.split('/').map(x=>x.trim()).find(x=>Object.prototype.hasOwnProperty.call(plan,x)); if(hit) site = hit; }
+        const k = wk+'|'+kind+'|'+site; const a = acc[k] = acc[k] || {tot:0, by:{}};
+        a.tot += pcs; a.by[t[3]] = (a.by[t[3]]||0) + pcs;
+      });
+      Object.keys(exportPlans).sort().forEach(wk=>{
+        ['w','t'].forEach(kind=>{
+          const plan = exportPlans[wk][kind] || {};
+          Object.keys(plan).forEach(site=>{ const k = wk+'|'+kind+'|'+site; if(!acc[k]) acc[k] = {tot:0, by:{}}; });
+        });
+      });
+      Object.keys(acc).sort().forEach(k=>{
+        const [wk, kind, site] = k.split('|'); const a = acc[k]; const pl = ((exportPlans[wk]||{})[kind]||{})[site];
+        const target = (pl && typeof pl.qty==='number') ? pl.qty : null;
+        const rate = (target && target>0) ? Math.round(a.tot/target*1000)/10 : '';
+        const status = target===null ? '無商控目標' : (a.tot>=target && target>0 ? '已達標' : (a.tot>0 ? '進行中' : '尚未開始'));
+        rw.push([wk, kind==='w'?'撤貨':'勻貨', site, target===null?'':target, a.tot, rate, status, Object.keys(a.by).map(n=>n+' '+a.by[n]).join('、')]);
+      });
+      if(rw.length>1) sheets.push(['撤貨勻貨週累計', rw, [12,7,24,12,12,9,12,40]]);
+    }
     sheets.push(['不適用明細', r6, [11,10,6,20,16,24,12]]);
     // 工作項目明細
     const r7 = [['日期','星期','區域','司機','站序','站點','工作項目','狀態','部分完成度%','不適用原因','指派人','件數','箱數','袋數','逐店登記明細']];
@@ -2812,6 +2841,25 @@
         if(j2 && j2.success){ exportSign = {}; (j2.rows||[]).forEach(r=>{ const k=r.date+'|'+r.driver+'|'+String(r.slot||'').trim(); (exportSign[k]=exportSign[k]||[]).push(r); }); }
         else throw new Error('bad');
       }catch(e){ exportSign = null; msg0.textContent = '門市簽核載入失敗（可能尚未更新簽核程式），本次報表不含簽核欄位。'; await new Promise(r=>setTimeout(r,1500)); }
+    }
+    exportPlans = null;
+    if(WITHDRAW_URL){
+      msg0.textContent = '讀取商控撤貨／勻貨目標中…';
+      try{
+        const weeks = [...new Set(dates.map(d=>dateStrFromDate(mondayOfWeek(d))))];
+        const out = {};
+        await Promise.all(weeks.map(async wk=>{
+          const o = {w:{}, t:{}};
+          const [rw, rt] = await Promise.all([
+            fetch(WITHDRAW_URL+'?action=withdraw&date='+wk).then(r=>r.json()).catch(()=>null),
+            fetch(WITHDRAW_URL+'?action=transfer&date='+wk).then(r=>r.json()).catch(()=>null)
+          ]);
+          if(rw && rw.success && rw.hasItems) (rw.items||[]).forEach(it=>{ o.w[String(it.site).trim()] = {qty:Number(it.qty)||0, raw:it.rawQty}; });
+          if(rt && rt.success && rt.hasItems) (rt.items||[]).forEach(it=>{ o.t[String(it.site).trim()] = {qty:Number(it.qty)||0}; });
+          out[wk] = o;
+        }));
+        exportPlans = out;
+      }catch(e){ exportPlans = null; }
     }
     const {sheets} = buildExportSheets(dates);
     const base = dates.length>1 ? `物流工作分析_${dates[0]}至${dates[dates.length-1].slice(5)}` : `物流工作分析_${dates[0]}`;
