@@ -1212,7 +1212,7 @@
       renderDriverView(); await saveCurrentState();
     });
   }
-  const LEAVE_TYPES = ['特休','請假','病假','公假'];   // 要增減類別就改這一行
+  const LEAVE_TYPES = ['特休','排休','請假','病假','公假'];   // 要增減類別就改這一行
   const leaveLabel = lv => (lv && lv.type) ? lv.type : '休假';
   const SUPPORT_TYPE = '支援開店閉店業務';   // 登記後當天完成度算 100%
   const isSupportLeave = lv => !!(lv && lv.type===SUPPORT_TYPE);
