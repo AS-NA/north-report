@@ -1562,8 +1562,21 @@
   }
   function plannedKey(stop, st, plan){
     plan = plan || withdrawPlan;
-    const names = [st && st.selectedStore, st && st.site, stop && stop.site];
-    for(const n of names){ if(n && Object.prototype.hasOwnProperty.call(plan, String(n).trim())) return String(n).trim(); }
+    const meta = (plan===transferPlan) ? transferMeta : withdrawMeta;
+    const has = n => Object.prototype.hasOwnProperty.call(plan, n);
+    const names = [st && st.selectedStore, st && st.site, stop && stop.site].map(n=>n?String(n).trim():'');
+    for(const n of names){ if(n && has(n)) return n; }
+    // 合併站點（例如「南西AS店/南西LADY店」）：把各店的商控數量合併成一筆
+    for(const n of names){
+      if(!n || n.indexOf('/')<0) continue;
+      const parts = n.split('/').map(x=>x.trim()).filter(Boolean).filter(has);
+      if(!parts.length) continue;
+      plan[n] = parts.reduce((a,x)=>a+(Number(plan[x])||0),0);
+      meta.codes = meta.codes || {}; meta.raw = meta.raw || {};
+      meta.codes[n] = [...new Set(parts.flatMap(x=>meta.codes[x]||[]))];
+      if(parts.every(x=>meta.raw[x]!=null)) meta.raw[n] = parts.reduce((a,x)=>a+Number(meta.raw[x]),0);
+      return n;
+    }
     return null;
   }
   // 抓貨清單：物流依「款號／顏色／尺寸／件數」抓貨，可勾選已抓、搜尋、下載 CSV（勾選狀態只存在這支手機，依日期＋門市）
@@ -1703,11 +1716,8 @@
   }
   function plannedPieces(stop, st, plan){
     plan = plan || withdrawPlan;
-    const names = [st && st.selectedStore, st && st.site, stop && stop.site];
-    for(const n of names){
-      if(n && Object.prototype.hasOwnProperty.call(plan, String(n).trim())) return plan[String(n).trim()];
-    }
-    return null;
+    const k = plannedKey(stop, st, plan);
+    return k===null ? null : plan[k];
   }
 
   function renderTaskRows(stop, st, weekday, locked){
