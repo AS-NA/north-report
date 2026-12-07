@@ -1581,6 +1581,7 @@
   }
   // 抓貨清單：物流依「款號／顏色／尺寸／件數」抓貨，可勾選已抓、搜尋、下載 CSV（勾選狀態只存在這支手機，依日期＋門市）
   const WDI_COLS = ['批號','支線','類別','款號','顏色','尺寸','件數','條碼'];
+  const nameOf = (meta, code) => { const m = (meta && meta.codes) || {}; const k = Object.keys(m).find(x=>m[x].length===1 && m[x][0]===code && x.indexOf('/')<0); return k || code; };
   async function openWithdrawList(siteKey){
     const codes = (withdrawMeta.codes && withdrawMeta.codes[siteKey]) || [];
     let bg = document.getElementById('wdListBg');
@@ -1609,7 +1610,7 @@
     const rid = o => o.code+'|'+o.r[7];
     const draw = ()=>{
       const list = rows.filter(o=>{ if(hideDone && picked[rid(o)]) return false; if(!q) return true; return (o.r[3]+' '+o.r[4]+' '+o.r[5]+' '+o.r[7]).toLowerCase().includes(q); });
-      const groups = {}; list.forEach(o=>{ const g=(o.r[0]||'無批號')+(o.r[1]?'｜'+o.r[1]:''); (groups[g]=groups[g]||[]).push(o); });
+      const groups = {}; list.forEach(o=>{ const g=((codes.length>1)?'【'+nameOf(withdrawMeta,o.code)+'】':'')+(o.r[0]||'無批號')+(o.r[1]?'｜'+o.r[1]:''); (groups[g]=groups[g]||[]).push(o); });
       const pickedQty = rows.filter(o=>picked[rid(o)]).reduce((s,o)=>s+(Number(o.r[6])||0),0);
       box(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:700;font-size:16px;">${escapeHtml(siteKey)} 抓貨清單</div><button class="btn" id="wdClose" style="padding:6px 12px;">關閉</button></div>
         <div style="font-size:12.5px;color:var(--text-mute,#888);margin:4px 0 8px;">資料：${escapeHtml(source||'')}${fdate?'（'+escapeHtml(fdate)+'）':''}　·　共 <b>${total}</b> 件${withdrawMeta.ratio?`（含約 ${Math.round(withdrawMeta.ratio*100)}% 檯面商品，物流不用處理）`:''}　·　已抓 <b>${pickedQty}</b> 件</div>
@@ -1659,7 +1660,7 @@
     const rid = o => o.code+'|'+o.r[0]+'|'+o.r[7];
     const draw = ()=>{
       const list = rows.filter(o=>{ if(hideDone && picked[rid(o)]) return false; if(!q) return true; return (o.r[3]+' '+o.r[4]+' '+o.r[5]+' '+o.r[7]).toLowerCase().includes(q); });
-      const groups = {}; list.forEach(o=>{ const g=(o.r[0]?'轉入：'+o.r[0]:'未指定轉入店'); (groups[g]=groups[g]||[]).push(o); });
+      const groups = {}; list.forEach(o=>{ const g=((codes.length>1)?'【'+nameOf(transferMeta,o.code)+'】':'')+(o.r[0]?'轉入：'+o.r[0]:'未指定轉入店'); (groups[g]=groups[g]||[]).push(o); });
       const pickedQty = rows.filter(o=>picked[rid(o)]).reduce((s,o)=>s+(Number(o.r[6])||0),0);
       box(`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><div style="font-weight:700;font-size:16px;">${escapeHtml(siteKey)} 勻貨清單</div><button class="btn" id="tfClose" style="padding:6px 12px;">關閉</button></div>
         <div style="font-size:12.5px;color:var(--text-mute,#888);margin:4px 0 8px;">資料：${escapeHtml(source||'')}${fdate?'（'+escapeHtml(fdate)+'）':''}　·　共 <b>${total}</b> 件　·　已抓 <b>${pickedQty}</b> 件</div>
