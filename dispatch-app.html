@@ -650,6 +650,14 @@
   const QTY3_TASKS = ['商品歸倉','追加整理入倉','新品整理'];
   // 登記「件數」（－＋計數器）的工作；撤貨類（名稱含「撤」）本來就有
   const PIECES_TASKS = ['勻貨','區內勻貨','跨區勻貨','支援EC'];
+  // 需要登記件數的工作：件數一定要填、而且不能是 0（箱／袋／件至少一格大於 0）。不適用的項目除外。
+  const needsQty = n => hasPiecesInput(n) || QTY3_TASKS.includes(n);
+  const qtyFilled = (n, r) => {
+    r = r || {};
+    if(hasPiecesInput(n)) return typeof r.pieces==='number' && r.pieces>0;
+    if(QTY3_TASKS.includes(n)){ const q = r.qty || {}; return ['boxes','bags','pieces'].some(k=>typeof q[k]==='number' && q[k]>0); }
+    return true;
+  };
   const isTransferTask = n => ['勻貨','區內勻貨','跨區勻貨'].includes(n||'');
   const hasPiecesInput = n => /撤/.test(n||'') || PIECES_TASKS.includes(n);
   // 店務協助：可從所有工作項目挑選（挑了就會出現該項目的登記欄位）
@@ -1821,6 +1829,7 @@
           <input type="number" inputmode="numeric" min="0" step="1" value="${pv}" placeholder="0" data-pieces-input="${escapeHtml(t.name)}" ${dis}>
           <button type="button" data-pc="1" ${dis}>＋</button>
           <span class="punit">件</span>
+          ${(rec.status!=='na' && !qtyFilled(t.name, rec)) ? '<div class="needhint">請填寫件數（不能是 0），沒做請選「不適用」</div>' : ''}
           ${diffLine}
         </div>`;
       }
@@ -1828,7 +1837,7 @@
       if(!shipCarrier && QTY3_TASKS.includes(t.name)){
         const q = rec.qty || {};
         const qv = k => (typeof q[k]==='number') ? q[k] : '';
-        qtyHtml = `<div class="qtyrow" data-qty-task="${escapeHtml(t.name)}"><div class="delrow" style="margin-top:10px;">${[['boxes','箱'],['bags','袋'],['pieces','件']].map(([k,l])=>`<div class="delcol"><div class="fieldhint" style="margin:0 0 4px;">${l}</div><input type="number" inputmode="numeric" min="0" step="1" class="delin" data-qty-key="${k}" value="${qv(k)}" placeholder="0" ${dis}></div>`).join('')}</div></div>`;
+        qtyHtml = `<div class="qtyrow" data-qty-task="${escapeHtml(t.name)}"><div class="delrow" style="margin-top:10px;">${[['boxes','箱'],['bags','袋'],['pieces','件']].map(([k,l])=>`<div class="delcol"><div class="fieldhint" style="margin:0 0 4px;">${l}</div><input type="number" inputmode="numeric" min="0" step="1" class="delin" data-qty-key="${k}" value="${qv(k)}" placeholder="0" ${dis}></div>`).join('')}</div>${(rec.status!=='na' && !qtyFilled(t.name, rec)) ? '<div class="needhint">請填寫件數（箱／袋／件至少一項大於 0），沒做請選「不適用」</div>' : ''}</div>`;
       }
       let regHtml = '';
       if(isRegistryTask(t.name)){
@@ -1909,6 +1918,11 @@
         if(typeof prev.pieces==='number') carryBoxes.pieces = prev.pieces;
         if(typeof prev.planned==='number') carryBoxes.planned = prev.planned;
         if(prev.qty) carryBoxes.qty = prev.qty;
+        if((val==='done' || val==='partial') && needsQty(taskName) && !qtyFilled(taskName, prev)){
+          setStopStatus('🔒 「'+taskName+'」要先填寫件數（不能是 0），才能選完成／未完成；沒有做這項請選「不適用」', true);
+          renderTaskRows(stop, st, weekday, locked);
+          return;
+        }
         if(prev.status === val){
           st.tasks[taskName] = { ...carryBoxes }; // toggle off
         }else if(val==='done'){
@@ -2169,12 +2183,10 @@
     const qtyMissing = tasks.filter(t=>{
       const r = (st.tasks && st.tasks[t.name]) || {};
       if(r.status==='na') return false;
-      if(hasPiecesInput(t.name)) return typeof r.pieces!=='number';
-      if(QTY3_TASKS.includes(t.name)){ const q = r.qty || {}; return !['boxes','bags','pieces'].some(k=>typeof q[k]==='number'); }
-      return false;
+      return needsQty(t.name) && !qtyFilled(t.name, r);
     });
     if(qtyMissing.length>0){
-      setStopStatus(`🔒 請先填寫件數才能離店打卡：${qtyMissing.map(t=>t.name).join('、')}（真的沒有請填 0；不需要做請選「不適用」）`, true);
+      setStopStatus(`🔒 請先填寫件數（不能是 0）才能離店打卡：${qtyMissing.map(t=>t.name).join('、')}（沒有做這項請選「不適用」並選原因）`, true);
       renderTaskRows(stop, st, weekday, false);
       return;
     }
@@ -2290,6 +2302,7 @@
     const weekday = weekdayOfDateStr(dateStr);
     const people = [], byStore = {};
     DRIVERS.forEach(d=>{
+      if(!isActiveDriver(d, dateStr)) return;
       const stops = getStopsFor(d, weekday, dateStr);
       if(d.noSchedule || !stops.length) return;
       const rec = allCheckins.find(r=>r.key===driverKey(d)+'|'+dateStr);
@@ -2323,6 +2336,7 @@
     const board = { '佶傳':{}, '新竹物流':{}, '黑貓宅急便':{} };
     DRIVERS.forEach(d=>{
       if(driverFilter && driverKey(d)!==driverFilter) return;
+      if(!isActiveDriver(d, dateStr)) return;
       const stops = getStopsFor(d, weekday, dateStr);
       if(d.noSchedule || stops.length===0) return;
       const key = driverKey(d)+'|'+dateStr;
@@ -2365,6 +2379,7 @@
     const piecesByTask = {}; const plannedByTask = {};
     const reasonMap = {}; NA_REASONS.forEach(r=> reasonMap[r.code]=r.label);
     DRIVERS.forEach(d=>{
+      if(!isActiveDriver(d, dateStr)) return;
       const stops = getStopsFor(d, weekday, dateStr);
       if(d.noSchedule || stops.length===0) return; // skip drivers with no schedule data
       const key = driverKey(d)+'|'+dateStr;
@@ -2527,6 +2542,7 @@
     DRIVERS.forEach(d=>{
       if(d.noSchedule) return;
       weekDates.forEach((dateStr, idx)=>{
+        if(!isActiveDriver(d, dateStr)) return;
         const weekday = idx+1;
         const stops = getStopsFor(d, weekday, dateStr);
         if(stops.length===0) return;
@@ -2582,7 +2598,7 @@
     dates.forEach(date=>{
       const wd = weekdayOfDateStr(date);
       DRIVERS.forEach(d=>{
-        if(d.noSchedule || d.name==='NANA') return;
+        if(d.noSchedule || d.name==='NANA' || !isActiveDriver(d, date)) return;
         const sched = getStopsFor(d, wd, date);
         if(!sched.length) return;
         const rec = allCheckins.find(r=>r.key===driverKey(d)+'|'+date);
