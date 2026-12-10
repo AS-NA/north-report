@@ -655,7 +655,7 @@
   const qtyFilled = (n, r) => {
     r = r || {};
     if(hasPiecesInput(n)) return typeof r.pieces==='number' && r.pieces>0;
-    if(QTY3_TASKS.includes(n)){ const q = r.qty || {}; return ['boxes','bags','pieces'].some(k=>typeof q[k]==='number' && q[k]>0); }
+    if(QTY3_TASKS.includes(n)){ const q = r.qty || {}; const ks=['boxes','bags','pieces']; return ks.every(k=>typeof q[k]==='number' && q[k]>=0) && ks.some(k=>q[k]>0); }
     return true;
   };
   const isTransferTask = n => ['勻貨','區內勻貨','跨區勻貨'].includes(n||'');
@@ -1837,7 +1837,7 @@
       if(!shipCarrier && QTY3_TASKS.includes(t.name)){
         const q = rec.qty || {};
         const qv = k => (typeof q[k]==='number') ? q[k] : '';
-        qtyHtml = `<div class="qtyrow" data-qty-task="${escapeHtml(t.name)}"><div class="delrow" style="margin-top:10px;">${[['boxes','箱'],['bags','袋'],['pieces','件']].map(([k,l])=>`<div class="delcol"><div class="fieldhint" style="margin:0 0 4px;">${l}</div><input type="number" inputmode="numeric" min="0" step="1" class="delin" data-qty-key="${k}" value="${qv(k)}" placeholder="0" ${dis}></div>`).join('')}</div>${(rec.status!=='na' && !qtyFilled(t.name, rec)) ? '<div class="needhint">請填寫件數（箱／袋／件至少一項大於 0），沒做請選「不適用」</div>' : ''}</div>`;
+        qtyHtml = `<div class="qtyrow" data-qty-task="${escapeHtml(t.name)}"><div class="delrow" style="margin-top:10px;">${[['boxes','箱'],['bags','袋'],['pieces','件']].map(([k,l])=>`<div class="delcol"><div class="fieldhint" style="margin:0 0 4px;">${l}</div><input type="number" inputmode="numeric" min="0" step="1" class="delin" data-qty-key="${k}" value="${qv(k)}" placeholder="必填" ${dis}></div>`).join('')}</div>${(rec.status!=='na' && !qtyFilled(t.name, rec)) ? '<div class="needhint">箱、袋、件三格都要填（沒有的請填 0，不能空白），且至少一格大於 0；沒做這項請選「不適用」</div>' : ''}</div>`;
       }
       let regHtml = '';
       if(isRegistryTask(t.name)){
@@ -1919,7 +1919,7 @@
         if(typeof prev.planned==='number') carryBoxes.planned = prev.planned;
         if(prev.qty) carryBoxes.qty = prev.qty;
         if((val==='done' || val==='partial') && needsQty(taskName) && !qtyFilled(taskName, prev)){
-          setStopStatus('🔒 「'+taskName+'」要先填寫件數（不能是 0），才能選完成／未完成；沒有做這項請選「不適用」', true);
+          setStopStatus('🔒 「'+taskName+'」要先把件數填好才能選完成／未完成（箱／袋／件三格都要填，沒有的填 0，至少一格大於 0；撤貨、勻貨的件數不能是 0）；沒有做這項請選「不適用」', true);
           renderTaskRows(stop, st, weekday, locked);
           return;
         }
@@ -2186,7 +2186,7 @@
       return needsQty(t.name) && !qtyFilled(t.name, r);
     });
     if(qtyMissing.length>0){
-      setStopStatus(`🔒 請先填寫件數（不能是 0）才能離店打卡：${qtyMissing.map(t=>t.name).join('、')}（沒有做這項請選「不適用」並選原因）`, true);
+      setStopStatus(`🔒 請先填寫件數（箱／袋／件三格都要填，不能空白，且至少一格大於 0）才能離店打卡：${qtyMissing.map(t=>t.name).join('、')}（沒有做這項請選「不適用」並選原因）`, true);
       renderTaskRows(stop, st, weekday, false);
       return;
     }
