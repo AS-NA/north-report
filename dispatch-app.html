@@ -354,6 +354,7 @@
     <div style="margin:0 20px; display:flex; gap:10px;"><button class="leavebtn" id="leaveBtn" type="button" style="flex:1;">🏖 今日休假</button><button class="leavebtn" id="supportBtn" type="button" style="flex:1;">🤝 支援開店閉店業務</button></div>
     <div id="leaveCard"></div>
     <div id="routeBox"></div>
+    <div id="missedBox"></div>
     <div class="stoplist" id="stopList"></div>
   </div>
 
@@ -1271,6 +1272,53 @@
       renderDriverView();
     });
   }
+
+  // ===== 補打卡：找出這位司機過去 14 天「到站了但沒離店」的站，讓他補填離店時間 =====
+  function findMissedDepartures(driver){
+    const today = todayDateStr(), out = [];
+    const minD = new Date(); minD.setDate(minD.getDate()-14); const minStr = dateStrFromDate(minD);
+    allCheckins.forEach(rec=>{
+      if(!rec || rec.name!==driver.name || rec.region!==driver.region || !rec.date || rec.date>=today || rec.date<minStr) return;
+      let stt = null; try{ stt = typeof rec.state==='string' ? JSON.parse(rec.state) : rec.state; }catch(e){}
+      if(!stt || !stt.stops || stt.leave) return;
+      stt.stops.forEach((s,i)=>{ if(s && s.arrivedAt && !s.departedAt) out.push({rec, date:rec.date, idx:i, site:s.site||('第'+(i+1)+'站'), arrivedAt:s.arrivedAt}); });
+    });
+    return out.sort((a,b)=> a.date.localeCompare(b.date) || a.idx-b.idx);
+  }
+  function renderMissedBox(){
+    const box = $('missedBox'); if(!box) return;
+    const list = (currentDriver && checkinsLoadedOnce) ? findMissedDepartures(currentDriver) : [];
+    if(!list.length){ box.innerHTML=''; return; }
+    box.innerHTML = `<div style="margin:0 20px 12px; padding:12px 14px; border-radius:12px; background:rgba(224,101,79,0.12); border:1px solid var(--red);">
+      <div style="font-weight:800; color:var(--red); margin-bottom:8px;">⚠ 有 ${list.length} 站忘記打離店，請補打卡</div>
+      ${list.map((m,k)=>`<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 0; border-top:1px solid var(--line);">
+        <div style="font-size:13px;">${escapeHtml(m.date.slice(5))}　${escapeHtml(m.site)}<div class="fieldhint" style="margin:2px 0 0;">到站 ${fmtHM(m.arrivedAt)}</div></div>
+        <button class="missedbtn" data-k="${k}" style="padding:8px 12px; border-radius:8px; border:0; background:var(--accent); color:#04212E; font-weight:700;">補打卡</button></div>`).join('')}
+    </div>`;
+    box.querySelectorAll('.missedbtn').forEach(btn=> btn.addEventListener('click', ()=> doMakeupDepart(list[+btn.dataset.k])));
+  }
+  async function doMakeupDepart(m){
+    const raw = prompt(m.date+'　'+m.site+'\n請輸入你「實際離店」的時間（24 小時制，例如 18:30）：');
+    if(raw===null) return;
+    const mm = String(raw).trim().replace('：',':').match(/^(\d{1,2}):(\d{2})$/);
+    if(!mm || +mm[1]>23 || +mm[2]>59){ alert('時間格式不對，請輸入像 18:30 這樣的時間'); return; }
+    const dep = new Date(m.date+'T'+String(mm[1]).padStart(2,'0')+':'+mm[2]+':00');
+    if(isNaN(dep) || dep < new Date(m.arrivedAt)){ alert('離店時間不能早於到站時間（到站 '+fmtHM(m.arrivedAt)+'）'); return; }
+    let stt = null; try{ stt = typeof m.rec.state==='string' ? JSON.parse(m.rec.state) : m.rec.state; }catch(e){}
+    if(!stt || !stt.stops || !stt.stops[m.idx]) return;
+    const st = stt.stops[m.idx];
+    st.departedAt = dep.toISOString();
+    st.makeup = { at:new Date().toISOString(), time:String(mm[1]).padStart(2,'0')+':'+mm[2] };
+    const payload = { action:'checkin', key:m.rec.key, region:m.rec.region, name:m.rec.name, date:m.rec.date, state: JSON.stringify(stt) };
+    try{
+      const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) });
+      const json = await res.json();
+      if(!json || !json.success) throw new Error('save failed');
+      m.rec.state = payload.state;
+      renderMissedBox();
+      alert('✓ 已補打卡，報表會標示「補打卡」');
+    }catch(e){ alert('補打卡失敗，請檢查網路後再試一次'); }
+  }
   function renderDriverView(){
     const weekday = new Date().getDay();
     const stops = getStopsFor(currentDriver, weekday, currentState);
@@ -1284,6 +1332,7 @@
     renderBreakCard();
     renderLeave();
     renderRouteBox();
+    renderMissedBox();
     if(currentState.leave){ $('stopList').innerHTML = ''; return; }
 
     if(currentDriver.noSchedule || stops.length===0){
@@ -2449,7 +2498,7 @@
         const sev = fl.reduce((n,f)=> n + (f.t==='bad'?2:1), 0);
         const stopPcts = stops.map((stop,i)=>{ const st = state.stops[i] || {}; return { site: (st.site||stop.site||'').split('/')[0], sp: stopProgress(d, stop, weekday, st), arrived: !!st.arrivedAt, del: deliveryText(st) }; });
         const delTot = (state.stops||[]).reduce((o,x)=>{ const dl=x&&x.delivery; if(dl&&!dl.none){ o.b+=dl.boxes||0; o.g+=dl.bags||0; } return o; },{b:0,g:0});
-        rows.push({d, prog, started, flags: fl, sev, stopPcts, delTot});
+        rows.push({d, prog, started, flags: fl, sev, stopPcts, delTot, openSites});
       }
 
       stops.forEach((stop,i)=>{
@@ -2640,7 +2689,7 @@
           const dl = s.delivery || null;
           const boxes = dl && !dl.none && dl.boxes!=null && dl.boxes!=='' ? Number(dl.boxes) : null;
           const bags = dl && !dl.none && dl.bags!=null && dl.bags!=='' ? Number(dl.bags) : null;
-          const row = {date, wk:WKN[wd], region:d.region, driver:d.name, idx:i+1, site, time:timeStr, arrive:a?fmtHM(s.arrivedAt):'', depart:dp?(fmtHM(s.departedAt)+(s.editCount?'（已修改'+s.editCount+'次，'+fmtHM(s.editedAt)+'）':'')):'', late, dwell,
+          const row = {date, wk:WKN[wd], region:d.region, driver:d.name, idx:i+1, site, time:timeStr, arrive:a?fmtHM(s.arrivedAt):'', depart:dp?(fmtHM(s.departedAt)+(s.editCount?'（已修改'+s.editCount+'次，'+fmtHM(s.editedAt)+'）':'')+(s.makeup?'（補打卡）':'')):'', late, dwell,
             full: !!(st.route==='full' && d.fullLine), boxes, bags, delNote: noDelivery(d) ? '' : (dl ? (dl.none?'無送貨':'') : ((a&&dp)?'未填送貨量':'')), done:0, partial:0, na:0, pctSum:0, pcs:0, qb:0, qg:0, qp:0, sh:{'黑貓':0,'新竹':0,'佶傳':0}};
           Object.keys(s.tasks||{}).forEach(tn=>{
             const r = s.tasks[tn]; if(!r) return;
@@ -3205,6 +3254,16 @@
           <div class="kpi" data-drill="leave" style="cursor:pointer;"><div class="v">${a.onLeave.length}</div><div class="l">休假／支援</div></div>
           <div class="kpi" data-drill="anomaly" style="cursor:pointer;"><div class="v">${a.anomalies.length}</div><div class="l">異常狀況</div></div>
         </div>`;
+        const openToday = a.rows.filter(r=>r.openSites && r.openSites.length);
+        const missedOld = []; { const minD = new Date(); minD.setDate(minD.getDate()-7); const minStr = dateStrFromDate(minD), tds = todayDateStr();
+          allCheckins.forEach(rec=>{ if(!rec||!rec.date||rec.date>=tds||rec.date<minStr) return; let stt=null; try{ stt = typeof rec.state==='string'?JSON.parse(rec.state):rec.state; }catch(e){} if(!stt||!stt.stops||stt.leave) return;
+            stt.stops.forEach((s,i)=>{ if(s&&s.arrivedAt&&!s.departedAt) missedOld.push({date:rec.date, name:rec.name, site:s.site||('第'+(i+1)+'站')}); }); }); }
+        if(openToday.length || missedOld.length){
+          body += `<div style="margin:12px 20px 0; padding:12px 14px; border-radius:12px; background:rgba(224,101,79,0.12); border:1px solid var(--red);"><div style="font-weight:800; color:var(--red); margin-bottom:6px;">⚠ 忘記打離店</div>`
+            + (openToday.length ? `<div style="font-size:13px; margin-bottom:4px;"><b>今天</b>：${openToday.map(r=>escapeHtml(r.d.name)+'（'+r.openSites.map(escapeHtml).join('、')+'）').join('　')}</div>` : '')
+            + (missedOld.length ? `<div style="font-size:13px;"><b>近 7 天還沒補</b>（${missedOld.length} 站）：${missedOld.slice(0,12).map(m=>escapeHtml(m.date.slice(5))+' '+escapeHtml(m.name)+' '+escapeHtml(m.site)).join('、')}${missedOld.length>12?' …':''}</div>` : '')
+            + `</div>`;
+        }
         const sorted = a.rows.slice().sort((x,y)=> (y.sev-x.sev) || (x.prog.pct-y.prog.pct));
         body += `<div class="section-label" style="margin:16px 20px 8px;">每位司機進度（有提醒的排前面）</div><div class="pboard">` + (sorted.length ? sorted.map(r=>{
           const chips = r.flags.length ? r.flags.map(f=>`<span class="pchip ${f.t==='bad'?'':'warn'}">${escapeHtml(f.x)}</span>`).join('') : `<span class="pchip ok">${r.started?'目前沒有提醒':'今天尚未開始'}</span>`;
