@@ -391,6 +391,7 @@
       <textarea id="stopNote" placeholder="有狀況可以在這裡說明..."></textarea>
     </div>
     <button class="bigbtn depart" id="departBtn" style="display:none;">離店打卡</button>
+    <button class="bigbtn" id="reopenBtn" style="display:none; background:var(--panel-2); color:var(--text); border:1px solid var(--line);">✏️ 修改本站</button>
     <div class="statusline" id="stopStatus"></div>
   </div>
 
@@ -652,6 +653,8 @@
   // 登記「件數」（－＋計數器）的工作；撤貨類（名稱含「撤」）本來就有
   const PIECES_TASKS = ['勻貨','區內勻貨','跨區勻貨','支援EC'];
   // 需要登記件數的工作：件數一定要填、而且不能是 0（箱／袋／件至少一格大於 0）。不適用的項目除外。
+  // 離店後，當天（同一個日期）內可自行修改本站；日期一過就鎖死
+  const canEditToday = st => !!(st && st.departedAt && dateStrFromDate(new Date(st.departedAt)) === todayDateStr());
   const needsQty = n => hasPiecesInput(n) || QTY3_TASKS.includes(n);
   const qtyFilled = (n, r) => {
     r = r || {};
@@ -1297,7 +1300,7 @@
       const fullyDone = activeCount>0 && activeTasks.every(t=> st.tasks && st.tasks[t.name] && (st.tasks[t.name].status==='done' || st.tasks[t.name].status==='na'));
       const locked = stop.optional ? false : !prevDeparted;
       let statusHtml, cardClass='';
-      if(st.departedAt && fullyDone){ statusHtml = '<span class="status done">已完成</span>'; cardClass='done'; prevDeparted=true; }
+      if(st.departedAt && fullyDone){ statusHtml = '<span class="status done">已完成'+(st.editCount?'・已修改':'')+'</span>'; cardClass='done'; prevDeparted=true; }
       else if(st.departedAt){ statusHtml = '<span class="status partial">已離店（項目未全滿）</span>'; cardClass='partial'; prevDeparted=true; }
       else if(st.arrivedAt){ statusHtml = '<span class="status inprogress">作業中</span>'; prevDeparted=false; }
       else{ statusHtml = locked ? '<span class="status wait">等待中</span>' : '<span class="status wait">未開始</span>'; prevDeparted=false; }
@@ -1425,7 +1428,7 @@
     $('rechooseBox').innerHTML = (stop.choice && !st.arrivedAt && !locked) ? `<div style="margin:0 20px 10px;font-size:13px;color:var(--text-mute);">目前選擇：<b>${escapeHtml(stop.choice[st.modeIdx].label)}</b>　<span id="rechooseLink" style="color:var(--accent);text-decoration:underline;cursor:pointer;">重新選擇</span></div>` : '';
     if(stop.choice && !st.arrivedAt && !locked){ $('rechooseLink').addEventListener('click', async ()=>{ st.modeIdx = null; st.selectedStore = null; st.site = stop.site; st.tasks = {}; await saveCurrentState(); openStop(idx); }); }
     if(locked){
-      $('arriveStatus').textContent = '🔒 本站已離店，紀錄已鎖定，無法再修改';
+      $('arriveStatus').textContent = canEditToday(st) ? '✅ 本站已離店。如果有填錯，今天內都可以按下方「修改本站」重新修改' : '🔒 本站已離店且已過當天日期，紀錄已鎖定，無法再修改';
       $('arriveStatus').className = 'statusline';
       $('arriveStatus').style.color = 'var(--text-mute)';
     }else{
@@ -1438,6 +1441,7 @@
     $('arriveBtn').style.display = st.arrivedAt ? 'none' : 'block';
     $('departBtn').style.display = st.arrivedAt && !st.departedAt ? 'block' : 'none';
     if(st.departedAt){ $('arriveBtn').style.display='none'; $('departBtn').style.display='none'; }
+    $('reopenBtn').style.display = (st.departedAt && canEditToday(st)) ? 'block' : 'none';
 
     showView('view-stop');
   }
@@ -2156,6 +2160,20 @@
     );
   });
 
+  $('reopenBtn').addEventListener('click', async ()=>{
+    const st = currentState && currentState.stops[currentStopIdx];
+    if(!st || !st.departedAt) return;
+    if(!canEditToday(st)){ setStopStatus('🔒 已過當天日期，無法再修改', true); $('reopenBtn').style.display='none'; return; }
+    if(!confirm('要重新修改這一站嗎？\n修改完成後必須再按一次「離店打卡」，紀錄會標示「已修改」。')) return;
+    if(!st.origDepartedAt) st.origDepartedAt = st.departedAt;   // 保留真正的離店時間
+    st.departedAt = null;
+    st.editCount = (st.editCount||0) + 1;
+    st.editedAt = new Date().toISOString();
+    await saveCurrentState();
+    renderDriverView();
+    openStop(currentStopIdx);
+    setStopStatus('✏️ 已解鎖，修改完請再按「離店打卡」', false);
+  });
   $('departBtn').addEventListener('click', ()=>{
     const st = currentState.stops[currentStopIdx];
     const weekday = new Date().getDay();
@@ -2227,7 +2245,8 @@
     navigator.geolocation.getCurrentPosition(
       async pos=>{
         const gpsStr = pos.coords.latitude.toFixed(5)+','+pos.coords.longitude.toFixed(5);
-        st.departedAt = new Date().toISOString();
+        st.departedAt = st.origDepartedAt || new Date().toISOString();
+        if(st.editCount) st.editedAt = new Date().toISOString();
         st.departGps = gpsStr;
         st.note = $('stopNote').value.trim();
         if(stopPhotoData) st.photo = stopPhotoData;
@@ -2621,7 +2640,7 @@
           const dl = s.delivery || null;
           const boxes = dl && !dl.none && dl.boxes!=null && dl.boxes!=='' ? Number(dl.boxes) : null;
           const bags = dl && !dl.none && dl.bags!=null && dl.bags!=='' ? Number(dl.bags) : null;
-          const row = {date, wk:WKN[wd], region:d.region, driver:d.name, idx:i+1, site, time:timeStr, arrive:a?fmtHM(s.arrivedAt):'', depart:dp?fmtHM(s.departedAt):'', late, dwell,
+          const row = {date, wk:WKN[wd], region:d.region, driver:d.name, idx:i+1, site, time:timeStr, arrive:a?fmtHM(s.arrivedAt):'', depart:dp?(fmtHM(s.departedAt)+(s.editCount?'（已修改'+s.editCount+'次，'+fmtHM(s.editedAt)+'）':'')):'', late, dwell,
             full: !!(st.route==='full' && d.fullLine), boxes, bags, delNote: noDelivery(d) ? '' : (dl ? (dl.none?'無送貨':'') : ((a&&dp)?'未填送貨量':'')), done:0, partial:0, na:0, pctSum:0, pcs:0, qb:0, qg:0, qp:0, sh:{'黑貓':0,'新竹':0,'佶傳':0}};
           Object.keys(s.tasks||{}).forEach(tn=>{
             const r = s.tasks[tn]; if(!r) return;
