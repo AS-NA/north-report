@@ -1002,6 +1002,19 @@
     currentState = base;
   }
 
+  // 斷網暫存、恢復連線自動補送：本機的備份還在（代表上次沒送成功），網路回來或回到畫面時自動再送一次
+  let _resending = false;
+  async function resendPending(){
+    if(_resending || !currentDriver || !currentState || !navigator.onLine) return;
+    const key = driverKey(currentDriver)+'|'+todayDateStr();
+    let has = false; try{ has = !!localStorage.getItem(localStateKey(key)); }catch(e){}
+    if(!has) return;
+    _resending = true;
+    try{ const ok = await saveCurrentState(); if(ok){ setSyncBadge('ok'); } }finally{ _resending = false; }
+  }
+  window.addEventListener('online', resendPending);
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) resendPending(); });
+  setInterval(resendPending, 60000);
   function setSyncBadge(state){
     const b = $('syncBadge');
     if(!b) return;
@@ -1559,16 +1572,20 @@
   }
 
   const NA_REASONS = [
-    {code:'A', label:'現場沒有這項工作可執行', category:'不適用'},
+    {code:'A', label:'現場沒有這項工作可執行', category:'不適用', legacy:true},
     {code:'B', label:'門市已做完', category:'門市因素'},
-    {code:'C', label:'商品貨品未到現場', category:'門市因素'},
-    {code:'D', label:'上一站延誤', category:'排程因素'},
-    {code:'E', label:'時間不夠', category:'排程因素'},
-    {code:'F', label:'系統設備與網路問題', category:'系統因素'},
-    {code:'G', label:'及時調整業務項目', category:'調度因素'},
-    {code:'H', label:'其他', category:'其他'},
-    {code:'I', label:'門市臨時指派（需填指派人）', category:'門市因素'}
+    {code:'C', label:'執行貨品未抵達現場', category:'門市因素'},
+    {code:'D', label:'上一站貨量大導致延誤', category:'排程因素'},
+    {code:'E', label:'途中塞車導致時間不夠', category:'排程因素'},
+    {code:'F', label:'當天系統設備與網路有問題', category:'系統因素'},
+    {code:'G', label:'現場即時調整業務項目', category:'調度因素'},
+    {code:'H', label:'其他（必須寫原因）', category:'其他'},
+    {code:'I', label:'門市臨時指派（需填指派人）', category:'門市因素', legacy:true}
   ];
+  // 下拉選單：只列新的 7 項（編號 1～7）；舊紀錄用過的舊選項（A、I）只在該筆紀錄顯示
+  const reasonOptionsHtml = rec => { let n=0; return NA_REASONS.filter(r=>!r.legacy || rec.reason===r.code).map(r=>{ const lab = r.legacy ? r.label : (++n)+'. '+r.label; return `<option value="${r.code}" ${rec.reason===r.code?'selected':''}>${lab}</option>`; }).join(''); };
+  const otherNoteHtml = (t, rec, dis) => rec.reason==='H' ? `<input type="text" class="${(rec.otherNote||'').trim()?'':'needsel'}" maxlength="100" placeholder="請寫原因（必填，不能只有空格）" data-othernote-task="${escapeHtml(t.name)}" value="${escapeHtml(rec.otherNote||'')}" ${dis} style="width:100%;margin-top:8px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);font-size:14px;box-sizing:border-box;">${(rec.otherNote||'').trim()?'':'<div class="needhint">選了「其他」必須寫原因，否則無法離店打卡</div>'}` : '';
+  const otherMissingNames = (tasks, st) => tasks.filter(t=>{ const r = (st.tasks||{})[t.name]; return r && (r.status==='na' || r.status==='partial') && r.reason==='H' && !String(r.otherNote||'').trim(); }).map(t=>t.name);
   const NA_REASON_MAP = {}; NA_REASONS.forEach(r=> NA_REASON_MAP[r.code]=r);
 
   // 寄件登記：不再用相機掃單號，改成直接登記「店家＋箱數」，比掃描穩定，
@@ -1820,8 +1837,9 @@
           <div class="naReasonSelect" style="margin-top:10px;">
             <select data-reason-task="${escapeHtml(t.name)}" ${dis}>
               <option value="">請選擇未完成原因（選填）</option>
-              ${NA_REASONS.map(r=>`<option value="${r.code}" ${rec.reason===r.code?'selected':''}>${r.code} ${r.label}</option>`).join('')}
+              ${reasonOptionsHtml(rec)}
             </select>
+            ${otherNoteHtml(t, rec, dis)}
           </div>
           <textarea class="tasknote" style="margin-top:10px;" placeholder="補充說明（任何文字說明）" data-note-task="${escapeHtml(t.name)}" ${dis}>${escapeHtml(rec.note||'')}</textarea>
           <div class="fieldhint">選填</div>
@@ -1830,8 +1848,9 @@
         extraHtml = `<div class="taskextra">
           <select class="${rec.reason?'':'needsel'}" data-reason-task="${escapeHtml(t.name)}" ${dis}>
             <option value="">請選擇不適用原因（必填）</option>
-            ${NA_REASONS.map(r=>`<option value="${r.code}" ${rec.reason===r.code?'selected':''}>${r.code} ${r.label}</option>`).join('')}
+            ${reasonOptionsHtml(rec)}
           </select>
+          ${otherNoteHtml(t, rec, dis)}
           ${rec.reason?'':'<div class="needhint">選「不適用」必須選原因，否則無法離店打卡</div>'}
         </div>`;
       }
@@ -2076,6 +2095,15 @@
         renderTaskRows(stop, st, weekday, locked);
       });
     });
+    document.querySelectorAll('#taskRows input[data-othernote-task]').forEach(inp=>{
+      inp.addEventListener('input', async ()=>{
+        const taskName = inp.dataset.othernoteTask;
+        if(st.tasks[taskName]) st.tasks[taskName].otherNote = inp.value;
+        updateDepartGuard(stop, st, weekday);
+        await saveCurrentState();
+      });
+      inp.addEventListener('blur', ()=>{ if(st.tasks[inp.dataset.othernoteTask]) st.tasks[inp.dataset.othernoteTask].otherNote = inp.value.trim(); renderTaskRows(stop, st, weekday, locked); });
+    });
     document.querySelectorAll('#taskRows input[data-assigner-task]').forEach(inp=>{
       inp.addEventListener('input', async ()=>{
         const taskName = inp.dataset.assignerTask;
@@ -2084,6 +2112,16 @@
       });
       inp.addEventListener('blur', ()=>{ renderTaskRows(stop, st, weekday, locked); });
     });
+    updateDepartGuard(stop, st, weekday);
+  }
+  // 「其他」沒寫原因（或只有空格）：離店按鈕不能按，並提示是哪一項
+  function updateDepartGuard(stop, st, weekday){
+    const btn = $('departBtn'); if(!btn || !currentDriver) return;
+    if(st.departedAt){ btn.disabled = false; return; }
+    const tasks = getStopTasks(currentDriver, stop, weekday, st).filter(t=>t.active && !shipCarrierFor(t.name));
+    const miss = otherMissingNames(tasks, st);
+    btn.disabled = miss.length>0;
+    if(miss.length>0) setStopStatus('⚠ 「'+miss.join('、')+'」選了「其他」，請寫原因才能離店打卡', true);
   }
 
   // ============ 寄件箱數登記（取代原本的相機掃描單號）============
@@ -2241,6 +2279,12 @@
       renderTaskRows(stop, st, weekday, false);
       return;
     }
+    const otherMiss = otherMissingNames(tasks, st);
+    if(otherMiss.length>0){
+      setStopStatus(`⚠ 選「其他」必須寫原因（只有空格不算）：${otherMiss.join('、')}`, true);
+      renderTaskRows(stop, st, weekday, false);
+      return;
+    }
     const noAssigner = tasks.filter(t=>{ const r = st.tasks && st.tasks[t.name]; return r && ((r.status!=='done' && r.reason==='I') || t.name==='門市臨時指派') && !(r.assigner && r.assigner.trim()); });
     if(noAssigner.length>0){
       setStopStatus(`⚠ 門市臨時指派要填指派人，請補上：${noAssigner.map(t=>t.name).join('、')}`, true);
@@ -2302,12 +2346,10 @@
         $('departBtn').textContent = '送出中...';
         const ok = await saveCurrentState();
         $('departBtn').disabled = false; $('departBtn').textContent = '離店打卡';
-        setStopStatus(ok ? '✓ 已離店，本站完成（含定位）' : '送出失敗，請檢查網路', !ok);
-        if(ok){
-          $('departBtn').style.display='none';
-          renderDriverView();
-          setTimeout(()=> showView('view-driver'), 700);
-        }
+        setStopStatus(ok ? '✓ 已離店，本站完成（含定位）' : '📦 網路不穩，已先暫存在手機，恢復連線後會自動補送（請先不要清除瀏覽器資料）', false);
+        $('departBtn').style.display='none';
+        renderDriverView();
+        setTimeout(()=> showView('view-driver'), ok ? 700 : 1800);
       },
       (err)=>{
         $('departBtn').disabled=false; $('departBtn').textContent = '離店打卡';
@@ -2520,7 +2562,7 @@
             if(typeof rec2.planned==='number') plannedByTask[t.name] = (plannedByTask[t.name]||0) + rec2.planned;
           }
           if(rec2 && rec2.status==='na'){
-            const reasonLabel = reasonMap[rec2.reason] || '尚未選擇原因';
+            const reasonLabel = (reasonMap[rec2.reason] || '尚未選擇原因') + (rec2.reason==='H' && rec2.otherNote ? '：'+String(rec2.otherNote).trim() : '');
             anomalies.push({type:'na', driver:d, stop, detail:`${t.name}　${reasonLabel}${rec2.assigner?'（指派人：'+rec2.assigner+'）':''}`, stopIdx:i, taskName:t.name, dateStr});
             return; // excluded from task-type completion stats
           }
@@ -2704,7 +2746,7 @@
             }
             if(!['done','partial','na'].includes(r.status)) return;
             const p = r.status==='partial' && typeof r.percent==='number' ? r.percent : null;
-            const rs = r.status==='na' ? (r.reason && NA_REASON_MAP[r.reason] ? NA_REASON_MAP[r.reason].label : '未填原因') : '';
+            const rs = r.status==='na' ? (r.reason && NA_REASON_MAP[r.reason] ? NA_REASON_MAP[r.reason].label + (r.reason==='H' && r.otherNote ? '：'+String(r.otherNote).trim() : '') : '未填原因') : '';
             const asg = r.assigner || '';
             // 工作數量：件數(撤貨/勻貨/支援EC)、箱袋件(歸倉類)、逐店登記(整理新品)
             let qPcs = (typeof r.pieces==='number') ? r.pieces : null, qBox = null, qBag = null, qDet = '';
