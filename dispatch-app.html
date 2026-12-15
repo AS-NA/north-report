@@ -2989,9 +2989,10 @@
         const out = {};
         await Promise.all(weeks.map(async wk=>{
           const o = {w:{}, t:{}};
+          const _sun = new Date(wk+'T00:00:00'); _sun.setDate(_sun.getDate()+6); const _se = dateStrFromDate(_sun), _td = todayDateStr(); const wkEnd = _se < _td ? _se : _td;   // 勻貨：加總這週到該週最後一天（或今天）所有檔案
           const [rw, rt] = await Promise.all([
             fetch(WITHDRAW_URL+'?action=withdraw&date='+wk).then(r=>r.json()).catch(()=>null),
-            fetch(WITHDRAW_URL+'?action=transfer&date='+wk).then(r=>r.json()).catch(()=>null)
+            fetch(WITHDRAW_URL+'?action=transfer&date='+wkEnd).then(r=>r.json()).catch(()=>null)
           ]);
           if(rw && rw.success && rw.hasItems) (rw.items||[]).forEach(it=>{ o.w[String(it.site).trim()] = {qty:Number(it.qty)||0, raw:it.rawQty}; });
           if(rt && rt.success && rt.hasItems) (rt.items||[]).forEach(it=>{ o.t[String(it.site).trim()] = {qty:Number(it.qty)||0}; });
