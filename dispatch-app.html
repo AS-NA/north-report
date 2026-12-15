@@ -1287,14 +1287,24 @@
   }
 
   // ===== 補打卡：找出這位司機過去 14 天「到站了但沒離店」的站，讓他補填離店時間 =====
+  // 雲端試算表回傳的日期可能是 '2026-12-01T16:00:00.000Z' 這種時間格式（台灣時間其實是 12/02），統一轉成台灣的 yyyy-MM-dd
+  function normDate(d){
+    const v = String(d==null?'':d).trim();
+    if(/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+    const t = new Date(v); if(isNaN(t)) return '';
+    return Utilities_fmtTW(t);
+  }
+  function Utilities_fmtTW(t){ const x = new Date(t.getTime()+8*3600*1000); return x.getUTCFullYear()+'-'+pad2(x.getUTCMonth()+1)+'-'+pad2(x.getUTCDate()); }
+  function pad2(n){ return String(n).padStart(2,'0'); }
   function findMissedDepartures(driver){
     const today = todayDateStr(), out = [];
     const minD = new Date(); minD.setDate(minD.getDate()-14); const minStr = dateStrFromDate(minD);
     allCheckins.forEach(rec=>{
-      if(!rec || rec.name!==driver.name || rec.region!==driver.region || !rec.date || rec.date>=today || rec.date<minStr) return;
+      const rd = rec ? normDate(rec.date) : '';
+      if(!rec || rec.name!==driver.name || rec.region!==driver.region || !rd || rd>=today || rd<minStr) return;
       let stt = null; try{ stt = typeof rec.state==='string' ? JSON.parse(rec.state) : rec.state; }catch(e){}
       if(!stt || !stt.stops || stt.leave) return;
-      stt.stops.forEach((s,i)=>{ if(s && s.arrivedAt && !s.departedAt) out.push({rec, date:rec.date, idx:i, site:s.site||('第'+(i+1)+'站'), arrivedAt:s.arrivedAt}); });
+      stt.stops.forEach((s,i)=>{ if(s && s.arrivedAt && !s.departedAt) out.push({rec, date:rd, idx:i, site:s.site||('第'+(i+1)+'站'), arrivedAt:s.arrivedAt}); });
     });
     return out.sort((a,b)=> a.date.localeCompare(b.date) || a.idx-b.idx);
   }
@@ -1315,14 +1325,15 @@
     if(raw===null) return;
     const mm = String(raw).trim().replace('：',':').match(/^(\d{1,2}):(\d{2})$/);
     if(!mm || +mm[1]>23 || +mm[2]>59){ alert('時間格式不對，請輸入像 18:30 這樣的時間'); return; }
-    const dep = new Date(m.date+'T'+String(mm[1]).padStart(2,'0')+':'+mm[2]+':00');
+    const _day = Utilities_fmtTW(new Date(m.arrivedAt));
+    const dep = new Date(_day+'T'+String(mm[1]).padStart(2,'0')+':'+mm[2]+':00+08:00');
     if(isNaN(dep) || dep < new Date(m.arrivedAt)){ alert('離店時間不能早於到站時間（到站 '+fmtHM(m.arrivedAt)+'）'); return; }
     let stt = null; try{ stt = typeof m.rec.state==='string' ? JSON.parse(m.rec.state) : m.rec.state; }catch(e){}
     if(!stt || !stt.stops || !stt.stops[m.idx]) return;
     const st = stt.stops[m.idx];
     st.departedAt = dep.toISOString();
     st.makeup = { at:new Date().toISOString(), time:String(mm[1]).padStart(2,'0')+':'+mm[2] };
-    const payload = { action:'checkin', key:m.rec.key, region:m.rec.region, name:m.rec.name, date:m.rec.date, state: JSON.stringify(stt) };
+    const payload = { action:'checkin', key:m.rec.key, region:m.rec.region, name:m.rec.name, date:m.date, state: JSON.stringify(stt) };
     try{
       const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(payload) });
       const json = await res.json();
@@ -3299,8 +3310,8 @@
         </div>`;
         const openToday = a.rows.filter(r=>r.openSites && r.openSites.length);
         const missedOld = []; { const minD = new Date(); minD.setDate(minD.getDate()-7); const minStr = dateStrFromDate(minD), tds = todayDateStr();
-          allCheckins.forEach(rec=>{ if(!rec||!rec.date||rec.date>=tds||rec.date<minStr) return; let stt=null; try{ stt = typeof rec.state==='string'?JSON.parse(rec.state):rec.state; }catch(e){} if(!stt||!stt.stops||stt.leave) return;
-            stt.stops.forEach((s,i)=>{ if(s&&s.arrivedAt&&!s.departedAt) missedOld.push({date:rec.date, name:rec.name, site:s.site||('第'+(i+1)+'站')}); }); }); }
+          allCheckins.forEach(rec=>{ const rd = rec ? normDate(rec.date) : ''; if(!rec||!rd||rd>=tds||rd<minStr) return; let stt=null; try{ stt = typeof rec.state==='string'?JSON.parse(rec.state):rec.state; }catch(e){} if(!stt||!stt.stops||stt.leave) return;
+            stt.stops.forEach((s,i)=>{ if(s&&s.arrivedAt&&!s.departedAt) missedOld.push({date:rd, name:rec.name, site:s.site||('第'+(i+1)+'站')}); }); }); }
         if(openToday.length || missedOld.length){
           body += `<div style="margin:12px 20px 0; padding:12px 14px; border-radius:12px; background:rgba(224,101,79,0.12); border:1px solid var(--red);"><div style="font-weight:800; color:var(--red); margin-bottom:6px;">⚠ 忘記打離店</div>`
             + (openToday.length ? `<div style="font-size:13px; margin-bottom:4px;"><b>今天</b>：${openToday.map(r=>escapeHtml(r.d.name)+'（'+r.openSites.map(escapeHtml).join('、')+'）').join('　')}</div>` : '')
