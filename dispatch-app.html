@@ -791,6 +791,7 @@
   }
   let regionPick = null;   // 正在選休假類別的司機名字
   function renderRegionList(){
+    { const _had = !!rosterByMonth[todayDateStr().slice(0,7)]; loadRoster(todayDateStr()).then(()=>{ if(!_had && rosterByMonth[todayDateStr().slice(0,7)]) renderRegionList(); }); }
     const list = DRIVERS.filter(d=>d.region===currentRegion && isActiveDriver(d));
     const leaveN = list.filter(d=>{const l=driverLeaveToday(d);return l && !isSupportLeave(l);}).length, supportN = list.filter(d=>isSupportLeave(driverLeaveToday(d))).length;
     const btnCss = 'font-size:12.5px; font-weight:700; padding:7px 12px; border-radius:10px; border:1px solid var(--accent-2); background:var(--panel); color:var(--accent-2); cursor:pointer; font-family:var(--font-body); white-space:nowrap;';
@@ -802,7 +803,7 @@
       else right = `<div style="display:flex; align-items:center; gap:10px;"><button type="button" data-leave-open="${n}" style="${btnCss}">🏖 休假</button><button type="button" data-support-open="${n}" style="${btnCss}">🤝 支援</button><div class="arrow">›</div></div>`;
       return `
       <div class="drivercard" data-name="${n}" style="${lv?'opacity:.8;':''}">
-        <div><div class="n">${n}</div><div class="c">${d.code} · ${hoursOf(d)}</div></div>
+        <div><div class="n">${n}</div><div class="c">${d.code} · ${hoursOf(d)}</div>${(!lv && rosterLeaveFor(d.name, todayDateStr())) ? `<div class="c" style="color:var(--accent-2);font-weight:700;">📅 班表：今天${escapeHtml(rosterLeaveFor(d.name, todayDateStr()))}</div>` : ''}</div>
         ${right}
       </div>`;
     }).join('');
@@ -1255,6 +1256,13 @@
     $('supportBtn').style.display = on ? 'none' : '';
     $('breakCard').style.display = on ? 'none' : '';
     $('leaveCard').innerHTML = on ? `<div class="leavecard"><div class="lt">${leaveIcon(currentState.leave)} 今日${leaveLabel(currentState.leave)}</div><div class="lm">${fmtHM(currentState.leave.at)} 登記${leaveLabel(currentState.leave)}，${isSupportLeave(currentState.leave) ? '今天完成度算 100%，不需要回報工作' : '今天不需要回報工作'}</div><button class="breakbtn" id="leaveCancelBtn" type="button">${isSupportLeave(currentState.leave) ? '取消支援' : '取消休假'}</button></div>` : '';
+    // 班表（雲端）寫著今天休假、同仁自己還沒登記休假、也還沒到站 → 在頁面上提示
+    if(!on && currentDriver){
+      const rl = rosterLeaveFor(currentDriver.name, todayDateStr());
+      const arrived = currentState && currentState.stops && currentState.stops.some(s=>s && s.arrivedAt);
+      if(rl && !arrived) $('leaveCard').innerHTML = `<div class="leavecard"><div class="lt">📅 班表顯示你今天休假（${escapeHtml(rl)}）</div><div class="lm">如果今天其實有上班，可以直接開始到站打卡；如果確定休假，可按上面的「今日休假」登記。</div></div>`;
+      loadRoster(todayDateStr()).then(()=>{ if(!on && currentDriver && rosterLeaveFor(currentDriver.name, todayDateStr()) && !$('leaveCard').innerHTML) renderLeave(); });
+    }
     if(on) $('leaveCancelBtn').addEventListener('click', async ()=>{
       if(!confirm(isSupportLeave(currentState.leave) ? '要取消「支援開店閉店業務」嗎？取消後會恢復今天的工作清單。' : '要取消休假嗎？取消後會恢復今天的工作清單。')) return;
       currentState.leave = null; currentState.leaveCancelAt = new Date().toISOString();
