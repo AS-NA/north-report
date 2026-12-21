@@ -888,22 +888,35 @@
       if(j && j.success && j.found){ rosterByMonth[mo] = j; try{ localStorage.setItem(ck, JSON.stringify(j)); }catch(e){} }
     }catch(e){ console.error(e); rosterFetchedAt[mo] = 0; }
   }
-  async function refreshCheckins(){
-    try{
-      const res = await fetch(APPS_SCRIPT_URL);
-      const data = await res.json();
-      allCheckins = Array.isArray(data) ? data.filter(r=>r && r.key) : [];
-      checkinsLoadedOnce = true;
-      lastLoadedAt = new Date();
-    }catch(e){ allCheckins = allCheckins || []; console.error(e); }
-    loadTransferPlan();
+  let _refreshInflight = null, _lastPlanLoad = 0;
+  // 打卡紀錄與「臨時調班」兩個請求同時送出（以前是一個等完才送下一個，開啟時間等於兩倍）；
+  // 同時間重複呼叫會共用同一次下載；商控撤貨／勻貨／班表這些背景資料每 2 分鐘才更新一次。
+  function refreshCheckins(){
+    if(_refreshInflight) return _refreshInflight;
+    const pC = (async()=>{
+      try{
+        const res = await fetch(APPS_SCRIPT_URL);
+        const data = await res.json();
+        allCheckins = Array.isArray(data) ? data.filter(r=>r && r.key) : [];
+        checkinsLoadedOnce = true;
+        lastLoadedAt = new Date();
+      }catch(e){ allCheckins = allCheckins || []; console.error(e); }
+    })();
+    const pO = (async()=>{
+      try{
+        const res2 = await fetch(APPS_SCRIPT_URL + '?action=overrides');
+        const data2 = await res2.json();
+        allOverrides = Array.isArray(data2) ? data2 : [];
+      }catch(e){ console.error(e); }
+    })();
+    if(Date.now() - _lastPlanLoad > 120000){
+      _lastPlanLoad = Date.now();
+      loadTransferPlan();
+      loadWithdrawPlan();   // 背景載入商控撤貨資料（讀雲端硬碟較慢），不卡住畫面；先用今天已存的快取
+    }
     loadRoster(todayDateStr()); try{ loadRoster(adminDate); }catch(e){}
-    loadWithdrawPlan();   // 背景載入商控撤貨資料（讀雲端硬碟較慢），不卡住畫面；先用今天已存的快取
-    try{
-      const res2 = await fetch(APPS_SCRIPT_URL + '?action=overrides');
-      const data2 = await res2.json();
-      allOverrides = Array.isArray(data2) ? data2 : [];
-    }catch(e){ console.error(e); }
+    _refreshInflight = Promise.all([pC, pO]).then(()=>{ _refreshInflight = null; }, ()=>{ _refreshInflight = null; });
+    return _refreshInflight;
   }
 
   function footerInfoHtml(){
