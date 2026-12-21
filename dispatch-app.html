@@ -525,8 +525,8 @@
       dailyStops:[ {site:'桃園統領店/桃園統領大碼店',time:'10:30-11:00',table:'B',exclude:['撤貨抓貨']}, {site:'桃園大江店',time:'11:30-12:00',table:'C',exclude:['撤貨抓貨','勻貨','支援EC','新品入倉','新品整理','商品歸倉','追加整理入倉']}, {site:'桃園台茂AS店/桃園台茂店',time:'12:30-17:00',table:'A'}, {site:'桃園統領店',time:'17:30-19:30',table:'A'} ]
     },
     { region:'桃園', code:'北桃2', name:'陳狄獻', hours:'09:30-18:30',
-      tables:{ A:[T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], B:[T('接北區補貨',[1,2,3,4,5]),T('收送貨',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], D:[T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5]),T('收送貨',[1,2,3,4,5])] },
-      dailyStops:[ {site:'桃園大江店/桃園大江大碼店',time:'09:30-12:30',table:'B'}, {site:'新竹巨城LADY店',time:'13:30-16:20',table:'A'} ]   // 17:30-18:30 休息（不排站點）
+      tables:{ A:[T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], B:[T('接北區補貨',[1,2,3,4,5]),T('收送貨',[1,2,3,4,5]),T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5])], D:[T('撤貨抓貨',[1,2,3]),T('勻貨',[1,2]),T('新品入倉',[3]),T('新品整理',[3]),T('支援EC',[2,3]),T('商品歸倉',[4,5]),T('追加整理入倉',[5]),T('收送貨',[1,2,3,4,5])], Z:[] },
+      dailyStops:[ {site:'桃園大江店/桃園大江大碼店',time:'09:30-12:30',table:'B'}, {site:'新竹巨城LADY店',time:'13:30-16:20',table:'A'}, {site:'下班打卡（桃園大江店）',time:'17:30-18:30',table:'Z'} ]   // 最後一站只打卡、沒有固定工作項目
     },
     { region:'台中', code:'中1', name:'王郁文', hours:'10:30-19:30',
       tables:{
@@ -1370,7 +1370,7 @@
       const tasks = getStopTasks(currentDriver, stop, weekday, st);
       const activeTasks = tasks.filter(t=>t.active && !shipCarrierFor(t.name));
       const activeCount = activeTasks.length;
-      const fullyDone = activeCount>0 && activeTasks.every(t=> st.tasks && st.tasks[t.name] && (st.tasks[t.name].status==='done' || st.tasks[t.name].status==='na'));
+      const fullyDone = (activeCount===0 && /^下班打卡/.test(st.site||stop.site||'')) || activeCount>0 && activeTasks.every(t=> st.tasks && st.tasks[t.name] && (st.tasks[t.name].status==='done' || st.tasks[t.name].status==='na'));
       const locked = stop.optional ? false : !prevDeparted;
       let statusHtml, cardClass='';
       if(st.departedAt && fullyDone){ statusHtml = '<span class="status done">已完成'+(st.editCount?'・已修改':'')+'</span>'; cardClass='done'; prevDeparted=true; }
@@ -1522,9 +1522,10 @@
   // 台北三位（林柏均／朱銘澤／賴昱誠）週一到週五都沒有收送貨：不顯示送貨量、離店不用填、報表不計送貨
   const NO_DELIVERY_DRIVERS = ['林柏均','朱銘澤','賴昱誠'];
   const noDelivery = d => !!(d && NO_DELIVERY_DRIVERS.includes(d.name));
+  const punchOnly = st => /^下班打卡/.test((st && st.site) || '');   // 「下班打卡」站：只打卡，不用填送貨量
   function renderDelivery(st, locked){
-    const dbx = $('deliveryBox'); if(dbx) dbx.style.display = noDelivery(currentDriver) ? 'none' : '';
-    if(noDelivery(currentDriver)) return;
+    const dbx = $('deliveryBox'); if(dbx) dbx.style.display = (noDelivery(currentDriver) || punchOnly(st)) ? 'none' : '';
+    if(noDelivery(currentDriver) || punchOnly(st)) return;
     const d = st.delivery || {};
     const none = !!d.none;
     $('delNone').checked = none;
@@ -2323,7 +2324,7 @@
       renderTaskRows(stop, st, weekday, false);
       return;
     }
-    const dv = noDelivery(currentDriver) ? {none:true} : readDelivery(st);
+    const dv = (noDelivery(currentDriver) || punchOnly(st)) ? {none:true} : readDelivery(st);
     if(!dv.none && (dv.boxes==null && dv.bags==null)){
       setStopStatus('⚠ 請填本站送貨量（貨箱／袋），沒有送貨請勾「本站沒有送貨」', true);
       $('delBoxes').focus();
