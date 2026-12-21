@@ -405,6 +405,7 @@
     <div class="admintabs">
       <div class="admintab active" data-atab="daily">每日總覽</div>
       <div class="admintab" data-atab="live">即時看板</div>
+      <div class="admintab" data-atab="roster">班表</div>
       <div class="admintab" data-atab="ship">寄貨看板</div>
       <div class="admintab" data-atab="newitem">新品整理</div>
       <div class="admintab" data-atab="rate">完成度</div>
@@ -3200,6 +3201,50 @@
   }
 
 
+
+  // ===== 班表觀看（讀雲端「每月班表」）=====
+  let rosterViewMonth = null, rosterShowAll = false;
+  function renderRosterView(){
+    const today = todayDateStr();
+    if(!rosterViewMonth) rosterViewMonth = today.slice(0,7);
+    const mo = rosterViewMonth, [Y,M] = mo.split('-').map(Number), days = new Date(Y, M, 0).getDate();
+    const data = rosterByMonth[mo];
+    const ctl = `<div style="display:flex;align-items:center;gap:10px;margin:10px 20px;flex-wrap:wrap;">
+      <button class="breakbtn" data-rmove="-1" type="button" style="padding:8px 14px;">◀</button>
+      <b style="font-size:16px;">${Y} 年 ${M} 月</b>
+      <button class="breakbtn" data-rmove="1" type="button" style="padding:8px 14px;">▶</button>
+      <button class="breakbtn" data-rmove="0" type="button" style="padding:8px 12px;">本月</button>
+      <label style="font-size:12.5px;margin-left:auto;"><input type="checkbox" id="rosterAllChk" ${rosterShowAll?'checked':''}> 顯示全部人員</label></div>`;
+    if(!data || !data.people) return ctl + `<div class="placeholder">${rosterFetchedAt[mo]?'讀取中，或這個月在雲端班表找不到分頁…':'讀取中…'}</div>`;
+    const wk = '日一二三四五六';
+    const names = [];
+    DRIVERS.forEach(d=>{ if(d.name!=='NANA' && isActiveDriver(d, mo+'-'+String(days).padStart(2,'0')) && names.indexOf(d.name)<0) names.push(d.name); });
+    if(rosterShowAll) Object.keys(data.people).forEach(n=>{ if(names.indexOf(n)<0) names.push(n); });
+    const colorOf = c => !c ? '' : (c==='L' ? 'background:rgba(150,150,150,0.22);color:var(--text-mute);' : (/^半/.test(c) ? 'background:rgba(240,180,60,0.22);' : (c==='A'||c==='補休'||c==='休' ? 'background:rgba(90,150,240,0.28);' : 'background:rgba(224,101,79,0.25);')));
+    let th = `<tr><th style="position:sticky;left:0;background:var(--panel);z-index:2;text-align:left;padding:4px 8px;">姓名</th>`;
+    for(let d=1; d<=days; d++){ const dt = new Date(Y, M-1, d), isT = (mo+'-'+String(d).padStart(2,'0'))===today, we = dt.getDay()===0||dt.getDay()===6;
+      th += `<th style="min-width:30px;padding:3px 2px;font-size:11px;${isT?'outline:2px solid var(--accent, #4a8cf0);':''}${we?'color:var(--red);':''}">${d}<br>${wk[dt.getDay()]}</th>`; }
+    th += `<th style="padding:3px 6px;font-size:11px;">休</th></tr>`;
+    const trs = names.map(n=>{
+      const pp = data.people[n] || {}; let cnt = 0;
+      let tr = `<tr><td style="position:sticky;left:0;background:var(--panel);z-index:1;padding:4px 8px;white-space:nowrap;font-weight:600;">${escapeHtml(n)}</td>`;
+      for(let d=1; d<=days; d++){ const c = pp[d] || ''; if(c && !/^半/.test(c)) cnt++;
+        const isT = (mo+'-'+String(d).padStart(2,'0'))===today;
+        tr += `<td style="text-align:center;font-size:11.5px;padding:3px 1px;border:1px solid var(--line);${colorOf(c)}${isT?'outline:2px solid var(--accent, #4a8cf0);':''}">${escapeHtml(c)}</td>`; }
+      return tr + `<td style="text-align:center;font-size:12px;padding:3px 6px;">${cnt}</td></tr>`;
+    }).join('');
+    return ctl + `<div style="margin:0 8px;overflow:auto;max-height:70vh;"><table style="border-collapse:collapse;font-size:12px;">${th}${trs}</table></div>
+      <div class="pc" style="margin:10px 20px;line-height:1.7;">資料來自雲端「每月班表」，修改後約 5 分鐘內更新。空白＝上班　<span style="background:rgba(150,150,150,0.22);padding:0 5px;">L 例休</span> <span style="background:rgba(90,150,240,0.28);padding:0 5px;">A 特休</span> <span style="background:rgba(240,180,60,0.22);padding:0 5px;">半天假</span> <span style="background:rgba(224,101,79,0.25);padding:0 5px;">病／事／其他</span>　框線＝今天</div>`;
+  }
+  document.addEventListener('click', async e=>{
+    const b = e.target.closest && e.target.closest('[data-rmove]'); if(!b) return;
+    const k = Number(b.dataset.rmove), today = todayDateStr();
+    if(k===0) rosterViewMonth = today.slice(0,7);
+    else { const [Y,M] = (rosterViewMonth||today.slice(0,7)).split('-').map(Number); const d = new Date(Y, M-1+k, 1); rosterViewMonth = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+    rosterFetchedAt[rosterViewMonth] = 0; renderAdmin();
+    await loadRoster(rosterViewMonth+'-01'); renderAdmin();
+  });
+  document.addEventListener('change', e=>{ if(e.target && e.target.id==='rosterAllChk'){ rosterShowAll = e.target.checked; renderAdmin(); } });
   // ===== 每日總覽：一頁看完今天的狀況（每 8 秒自動更新）=====
   function dailyQtyGaps(dateStr){
     const out = [];
@@ -3410,6 +3455,9 @@
 
     if(adminTab==='daily'){
       body += renderDailyOverview(a, weekday);
+    }else if(adminTab==='roster'){
+      { const _mo = rosterViewMonth||todayDateStr().slice(0,7), _had = !!rosterByMonth[_mo]; loadRoster(_mo+'-01').then(()=>{ if(!_had && rosterByMonth[_mo] && adminTab==='roster') renderAdmin(); }); }
+      body += renderRosterView();
     }else if(adminTab==='live'){
       if(!liveDrill){
         body += `<div class="cards4">
