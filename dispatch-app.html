@@ -403,7 +403,8 @@
       <div class="who"><div class="n">管理端</div><div class="m">倉儲部即時看板／總部完成度儀表</div></div>
     </div>
     <div class="admintabs">
-      <div class="admintab active" data-atab="live">即時看板</div>
+      <div class="admintab active" data-atab="daily">每日總覽</div>
+      <div class="admintab" data-atab="live">即時看板</div>
       <div class="admintab" data-atab="ship">寄貨看板</div>
       <div class="admintab" data-atab="newitem">新品整理</div>
       <div class="admintab" data-atab="rate">完成度</div>
@@ -2374,7 +2375,7 @@
   function setArriveStatus(msg, isErr){ $('arriveStatus').textContent = msg; $('arriveStatus').className = 'statusline '+(isErr?'err':'ok'); }
 
   // ============ ADMIN ============
-  let adminTab = 'live';
+  let adminTab = 'daily';
   let adminDate = todayDateStr();
   let adminShipDriver = ''; // 寄貨看板篩選：空字串＝全部司機
   async function openAdmin(){
@@ -3171,6 +3172,86 @@
     }catch(e){ msg.textContent = '儲存失敗，請檢查網路後再試一次'; }
   }
 
+
+  // ===== 每日總覽：一頁看完今天的狀況（每 8 秒自動更新）=====
+  function dailyQtyGaps(dateStr){
+    const out = [];
+    allCheckins.forEach(rec=>{
+      if(!rec || rec.name==='NANA' || normDate(rec.date)!==dateStr) return;
+      let stt=null; try{ stt = typeof rec.state==='string'?JSON.parse(rec.state):rec.state; }catch(e){}
+      if(!stt||!stt.stops||stt.leave) return;
+      stt.stops.forEach(s=>{ if(!s||!s.tasks) return;
+        Object.keys(s.tasks).forEach(n=>{ const r=s.tasks[n]; if(r && (r.status==='done'||r.status==='partial') && needsQty(n) && !qtyFilled(n,r)) out.push({name:rec.name, site:s.site||'', task:n}); });
+      });
+    });
+    return out;
+  }
+  function renderDailyOverview(a, weekday){
+    // 排除本人測試帳號 NANA（不計入總覽的人數與清單）
+    const _nt = x => x && x.d && x.d.name==='NANA';
+    a = Object.assign({}, a, {
+      rows: a.rows.filter(x=>!_nt(x)),
+      online: a.online.filter(x=>!_nt(x)),
+      notOnline: a.notOnline.filter(x=>!_nt(x)),
+      onLeave: a.onLeave.filter(x=>!_nt(x)),
+      anomalies: a.anomalies.filter(x=>!(x.driver && x.driver.name==='NANA'))
+    });
+    const nowTxt = new Date().toLocaleTimeString('zh-TW',{hour12:false,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+    const isToday = adminDate===todayDateStr();
+    const shouldWork = a.online.length + a.notOnline.length;
+    const openRows = a.rows.filter(r=>r.openSites && r.openSites.length);
+    const flagRows = (txt)=> a.rows.filter(r=>r.flags.some(f=>f.x.indexOf(txt)>=0));
+    const notStarted = a.rows.filter(r=>r.flags.some(f=>f.x.indexOf('仍未上線')>=0));
+    const naNoReason = flagRows('沒填原因'), shipMiss = flagRows('寄貨');
+    const partial = a.anomalies.filter(x=>x.type==='notdone'), naAll = a.anomalies.filter(x=>x.type==='na'), late = a.anomalies.filter(x=>x.type==='late');
+    const gaps = dailyQtyGaps(adminDate);
+    const fmtNames = arr => arr.map(escapeHtml).join('、');
+    const items = [
+      {bad:true,  t:'忘記打離店', list: openRows.map(r=>r.d.name+'（'+r.openSites.join('、')+'）')},
+      {bad:true,  t:'已過首站時間仍未上線', list: notStarted.map(r=>r.d.name)},
+      {bad:true,  t:'件數沒填（已完成但沒登記件數）', list: gaps.map(g=>g.name+' '+g.site.split('/')[0]+'：'+g.task)},
+      {bad:true,  t:'不適用沒填原因', list: naNoReason.map(r=>r.d.name)},
+      {bad:true,  t:'寄貨未回報', list: shipMiss.map(r=>r.d.name)},
+      {bad:false, t:'部分完成／未完成', list: partial.map(x=>x.driver.name+' '+String(x.stop.site).split('/')[0]+'：'+x.detail.replace(/\s+/g,' '))},
+      {bad:false, t:'遲到', list: late.map(x=>x.driver.name+' '+String(x.stop.site).split('/')[0]+'（'+x.detail+'）')}
+    ];
+    const todo = items.filter(i=>i.list.length);
+    const reasonCnt = {}; naAll.forEach(x=>{ const m = x.detail.split('　')[1] || '尚未選擇原因'; const k = m.split('：')[0].replace(/（.*$/,''); reasonCnt[k]=(reasonCnt[k]||0)+1; });
+    const reasonTxt = Object.keys(reasonCnt).sort((x,y)=>reasonCnt[y]-reasonCnt[x]).map(k=>escapeHtml(k)+' '+reasonCnt[k]).join('　·　');
+    const pieceRows = a.taskTypeList.filter(t=>/撤|勻/.test(t.name) && (t.pieces||t.planned));
+    const sorted = a.rows.slice().sort((x,y)=> (y.sev-x.sev) || (x.prog.pct-y.prog.pct));
+    const card = (v,l,c)=>`<div class="kpi"><div class="v" style="${c?'color:'+c:''}">${v}</div><div class="l">${l}</div></div>`;
+    let h = `<div class="weekhead" style="margin:6px 20px;">${escapeHtml(adminDate)}（週${'日一二三四五六'[new Date(adminDate+'T00:00:00').getDay()]}）　·　${isToday?'自動更新中，最後更新 '+nowTxt:'歷史日期'}</div>`;
+    h += `<div class="cards4">
+      ${card(a.overallPct+'%','全台完成度 '+a.totalDone+'/'+a.totalTasks+' 項')}
+      ${card(a.online.length+'/'+shouldWork,'已上線／應上班', notStarted.length?'var(--red)':'')}
+      ${card(openRows.length,'還沒離店的人', openRows.length?'var(--red)':'')}
+      ${card(gaps.length,'件數沒填的項目', gaps.length?'var(--red)':'')}
+      ${card(naAll.length,'不適用項目')}
+      ${card(a.onLeave.length,'休假／支援')}
+    </div>`;
+    h += `<div class="section-label" style="margin:16px 20px 8px;">需要你處理（${todo.length?todo.reduce((n,i)=>n+i.list.length,0)+' 件':'目前沒有'}）</div>`;
+    h += todo.length ? `<div style="margin:0 20px;display:flex;flex-direction:column;gap:8px;">` + todo.map(i=>`<div style="padding:10px 12px;border-radius:10px;border:1px solid ${i.bad?'var(--red)':'var(--line)'};background:${i.bad?'rgba(224,101,79,0.10)':'var(--panel-2)'};"><div style="font-weight:700;font-size:13px;color:${i.bad?'var(--red)':'var(--text)'};">${i.bad?'⚠ ':''}${i.t}（${i.list.length}）</div><div style="font-size:12.5px;line-height:1.7;margin-top:4px;">${fmtNames(i.list.slice(0,12))}${i.list.length>12?' …':''}</div></div>`).join('') + `</div>` : `<div class="placeholder">✓ 今天沒有需要處理的項目</div>`;
+    if(pieceRows.length){
+      h += `<div class="section-label" style="margin:16px 20px 8px;">撤貨／勻貨（今日司機已登記 vs 商控通知）</div><div style="margin:0 20px;">` + pieceRows.map(t=>{ const pct = t.planned ? Math.min(100,Math.round(t.pieces/t.planned*100)) : 0; return `<div class="taskpct"><div class="trow"><b>${escapeHtml(t.name)}</b><span>${t.pieces}${t.planned?' / '+t.planned:''} 件${t.planned?' · '+pct+'%':''}</span></div><div class="barbg"><div class="barfg" style="width:${pct}%"></div></div></div>`; }).join('') + `</div>`;
+    }
+    if(naAll.length) h += `<div class="section-label" style="margin:16px 20px 8px;">不適用原因</div><div style="margin:0 20px;font-size:13px;line-height:1.8;">${reasonTxt}</div>`;
+    h += `<div class="section-label" style="margin:16px 20px 8px;">每位司機（有提醒的排前面）</div><div style="margin:0 20px;">` + (sorted.length ? sorted.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);"><div style="min-width:0;"><b>${escapeHtml(r.d.name)}</b> <span class="pc">${escapeHtml(r.d.region)}</span><div class="pc">${r.started?'完成 '+r.prog.doneTasks+'/'+r.prog.totalTasks+' 項 · 到站 '+r.prog.arrivedCount+'/'+r.stopPcts.length+' 站':'今天尚未開始'}${r.flags.length?'<br><span style="color:'+(r.flags.some(f=>f.t==='bad')?'var(--red)':'var(--text-mute)')+';">'+r.flags.map(f=>escapeHtml(f.x)).join('；')+'</span>':''}</div></div><div style="font-weight:800;font-size:16px;">${r.prog.pct}%</div></div>`).join('') : `<div class="placeholder">今天沒有排班司機</div>`) + `</div>`;
+    if(a.onLeave.length) h += `<div class="section-label" style="margin:16px 20px 8px;">休假／支援</div><div style="margin:0 20px;font-size:13px;line-height:1.8;">${a.onLeave.map(x=>escapeHtml(x.d.name)+'（'+escapeHtml(x.type)+'）').join('、')}</div>`;
+    // 可複製的文字摘要（貼群組用）
+    const txt = [`【物流每日總覽 ${adminDate}】`, `完成度 ${a.overallPct}%（${a.totalDone}/${a.totalTasks}）　上線 ${a.online.length}/${shouldWork}　休假／支援 ${a.onLeave.length}`]
+      .concat(todo.map(i=>`${i.bad?'⚠':'·'}${i.t}：${i.list.slice(0,12).join('、')}${i.list.length>12?'…':''}`))
+      .concat(pieceRows.map(t=>`${t.name}：${t.pieces}${t.planned?'/'+t.planned:''} 件`))
+      .concat(naAll.length?['不適用 '+naAll.length+' 項：'+Object.keys(reasonCnt).map(k=>k+' '+reasonCnt[k]).join('、')]:[]).join('\n');
+    window.__dailyText = txt;
+    h += `<div style="margin:18px 20px;"><button class="bigbtn depart" id="dailyCopyBtn" style="width:auto;margin:0;padding:12px 22px;">📋 複製今日摘要（貼群組用）</button></div>`;
+    return h;
+  }
+  document.addEventListener('click', async e=>{
+    const b = e.target.closest && e.target.closest('#dailyCopyBtn'); if(!b) return;
+    try{ await navigator.clipboard.writeText(window.__dailyText||''); b.textContent='✓ 已複製'; }catch(err){ alert(window.__dailyText||''); }
+    setTimeout(()=>{ b.textContent='📋 複製今日摘要（貼群組用）'; }, 1500);
+  });
   function renderAdmin(){
     if(adminTab==='export'){ renderExport(); return; }
     if(adminTab==='fill'){ renderFill(); return; }
@@ -3300,7 +3381,9 @@
       </div>
     `;
 
-    if(adminTab==='live'){
+    if(adminTab==='daily'){
+      body += renderDailyOverview(a, weekday);
+    }else if(adminTab==='live'){
       if(!liveDrill){
         body += `<div class="cards4">
           <div class="kpi" data-drill="completion" style="cursor:pointer;"><div class="v">${a.overallPct}%</div><div class="l">全台完成度 · ${a.totalDone}/${a.totalTasks} 項</div></div>
