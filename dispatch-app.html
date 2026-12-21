@@ -866,6 +866,30 @@
     }catch(e){}
   }
 
+  // ===== 每月班表（雲端）：休假代號 =====
+  const ROSTER_LABEL = { L:'例休', A:'特休', '病':'病假', '事':'事假', '喪':'喪假', '婚':'婚假', '產':'產假', '育':'育嬰假', '公':'公假', '補休':'補休', '休':'休假' };
+  let rosterByMonth = {}, rosterFetchedAt = {};
+  function rosterLabel(code){ return ROSTER_LABEL[code] || code; }
+  // 回傳該司機該日的休假說明（沒休假或半天假回傳 ''）
+  function rosterLeaveFor(name, dateStr){
+    const m = rosterByMonth[String(dateStr).slice(0,7)];
+    if(!m || !m.people) return '';
+    const code = (m.people[name] || {})[Number(String(dateStr).slice(8,10))];
+    if(!code || /^半/.test(code)) return '';
+    return rosterLabel(code);
+  }
+  async function loadRoster(dateStr){
+    if(typeof WITHDRAW_URL==='undefined' || !WITHDRAW_URL || !dateStr) return;
+    const mo = String(dateStr).slice(0,7), ck = 'roster_'+mo;
+    if(!rosterByMonth[mo]){ try{ const c0 = localStorage.getItem(ck); if(c0) rosterByMonth[mo] = JSON.parse(c0); }catch(e){} }
+    if(rosterFetchedAt[mo] && Date.now()-rosterFetchedAt[mo] < 300000) return;
+    rosterFetchedAt[mo] = Date.now();
+    try{
+      const res = await fetch(WITHDRAW_URL + '?action=roster&month=' + encodeURIComponent(mo));
+      const j = await res.json();
+      if(j && j.success && j.found){ rosterByMonth[mo] = j; try{ localStorage.setItem(ck, JSON.stringify(j)); }catch(e){} }
+    }catch(e){ console.error(e); rosterFetchedAt[mo] = 0; }
+  }
   async function refreshCheckins(){
     try{
       const res = await fetch(APPS_SCRIPT_URL);
@@ -875,6 +899,7 @@
       lastLoadedAt = new Date();
     }catch(e){ allCheckins = allCheckins || []; console.error(e); }
     loadTransferPlan();
+    loadRoster(todayDateStr()); try{ loadRoster(adminDate); }catch(e){}
     loadWithdrawPlan();   // 背景載入商控撤貨資料（讀雲端硬碟較慢），不卡住畫面；先用今天已存的快取
     try{
       const res2 = await fetch(APPS_SCRIPT_URL + '?action=overrides');
@@ -2515,6 +2540,8 @@
         if(isSupportLeave(state.leave)){ const sp = computeProgress(d, weekday, state); totalTasks += sp.totalTasks; totalDone += sp.totalTasks; } // 支援開店閉店業務：當天完成度算 100%
         return; // 休假的人不算進上線／完成度
       }
+      // 班表（雲端）寫著休假、而且當天沒有打卡到站 → 算休假，不算「未上線」
+      { const rl = rosterLeaveFor(d.name, dateStr); if(rl && !state.stops.some(s=>s && s.arrivedAt)){ onLeave.push({d, at:null, type: rl+'（班表）'}); return; } }
       const prog = computeProgress(d, weekday, state);
       totalTasks += prog.totalTasks; totalDone += prog.doneTasks;
       const started = state.stops.some(s=>s && s.arrivedAt);
@@ -3435,7 +3462,7 @@
       }else if(liveDrill==='leave'){
         body += `<div class="drillbar"><button class="back2" id="drillBackBtn">←</button><div class="title">休假／支援（${a.onLeave.length}）</div></div>`;
         body += a.onLeave.length ? a.onLeave.map(({d,at,type})=>`
-          <div class="miniline"><div><div class="n">${escapeHtml(d.name)}</div><div class="c">${d.region} · ${d.code} · ${hoursOf(d)}</div></div><div class="c">${type==='支援開店閉店業務'?'🤝':'🏖'} ${type}（${fmtHM(at)} 登記）</div></div>
+          <div class="miniline"><div><div class="n">${escapeHtml(d.name)}</div><div class="c">${d.region} · ${d.code} · ${hoursOf(d)}</div></div><div class="c">${type==='支援開店閉店業務'?'🤝':'🏖'} ${type}${at?'（'+fmtHM(at)+' 登記）':''}</div></div>
         `).join('') : `<div class="placeholder">今天沒有人登記休假</div>`;
       }else if(liveDrill==='anomaly'){
         body += `<div class="drillbar"><button class="back2" id="drillBackBtn">←</button><div class="title">異常狀況（${a.anomalies.length}）</div></div>`;
