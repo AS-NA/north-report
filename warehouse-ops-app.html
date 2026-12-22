@@ -218,6 +218,7 @@
     ['storePickup','門市店取'], ['storeB2B','門市B2B'], ['groupBuy','團購']
   ];
   const RETURN_FIELDS = [['ecReturn','EC退貨'], ['storeRecall','門市撤貨'], ['returnShelved','撤退貨上架']];   // 撤退貨進倉 = EC退貨 + 門市撤貨（自動加總存到 returnIn）
+  const SHIP_FIELDS = [['shipOfficial','官網出貨'], ['shipPlatform','電商平台出貨'], ['shipStore','門市／B2B出貨']];   // 出貨（官網＝宅配＋超取＋國際；電商平台＝蝦皮＋樂天＋亞馬遜；門市／B2B＝商借＋店取＋門市B2B＋團購）
   const OTHER_FIELDS = [['weeklyCollect','周徵貨量'], ['storeReturn','門市撤貨進倉']];
   // ====================
 
@@ -253,6 +254,12 @@
       <div class="card"><h3>進貨・各通路訂單量</h3>
         ${CHANNELS.map(([k,l])=>numRow(k,l)).join('')}
         <div class="totalbar"><span>訂單總計</span><b id="totalOut">0</b></div>
+      </div>
+      <div class="card"><h3>出貨・當天實際出貨單數</h3>
+        ${SHIP_FIELDS.map(([k,l])=>numRow(k,l)).join('')}
+        <div class="totalbar"><span>出貨總計</span><b id="shipOut">0</b></div>
+        <div class="row"><label>累計待出貨（前一天待出貨＋今日訂單－今日出貨）</label><div class="auto" id="shipRemainOut">0</div></div>
+        <div class="hint" style="margin-top:6px;">官網＝宅配＋超取＋國際宅配　電商平台＝蝦皮＋樂天＋亞馬遜　門市／B2B＝商借B2B＋店取＋門市B2B＋團購</div>
       </div>
       <div class="card"><h3>觀音新富倉</h3>
         ${numRow('ecReturn','EC退貨')}${numRow('storeRecall','門市撤貨')}
@@ -303,11 +310,26 @@
   }
   function val(key){ const el = $('f_'+key); return el ? el.value : ''; }
   const retIn = () => num(val('ecReturn')) + num(val('storeRecall'));
+  const shipSum = () => SHIP_FIELDS.reduce((s,[k])=> s + num(val(k)), 0);
+  // 累計待出貨預覽：這天已存的待出貨（或前一天的）＋ 這次填的訂單 − 這次填的出貨
+  function activeShipRemain(uptoDate, inclusive){
+    const act = records.filter(x=> (inclusive ? x.date<=uptoDate : x.date<uptoDate) && x.shipRemaining!=='' && x.shipRemaining!=null && (num(x.shipTotal)||num(x.shipRemaining))).sort((a,b)=> a.date<b.date?-1:1);
+    return act.length ? num(act[act.length-1].shipRemaining) : 0;
+  }
+  function shipRemainPreview(){
+    const date = $('dateIn') ? $('dateIn').value : '';
+    const orders = CHANNELS.reduce((s,[k])=> s + num(val(k)), 0);
+    const cur = records.find(r=>r.date===date), overwrite = $('ovrChk') && $('ovrChk').checked;
+    const base = (cur && !overwrite && cur.shipRemaining!=='' && cur.shipRemaining!=null) ? num(cur.shipRemaining) : activeShipRemain(date, false);
+    return Math.max(0, base + orders - shipSum());
+  }
   function recalc(){
     const total = CHANNELS.reduce((s,[k])=> s + num(val(k)), 0);
     $('totalOut').textContent = total;
     if($('staffTotal')) $('staffTotal').textContent = readStaff().total;
     if($('retInOut')) $('retInOut').textContent = retIn();
+    if($('shipOut')) $('shipOut').textContent = shipSum();
+    if($('shipRemainOut')) $('shipRemainOut').textContent = shipRemainPreview();
     $('remainOut').textContent = remainPreview();
   }
   // 累計未上架：前一天剩餘 + 進倉 − 上架（最低 0）；新增模式則在當天已存的剩餘上再加減
@@ -353,7 +375,7 @@
   function fillForm(dateStr){
     const rec = records.find(r=>r.date===dateStr);
     const ovr = $('ovrChk').checked;
-    const keys = [...CHANNELS, ...RETURN_FIELDS, ...OTHER_FIELDS, ['recoveredPackages'], ['ecInTo'], ['newArrival']].map(a=>a[0]);
+    const keys = [...CHANNELS, ...SHIP_FIELDS, ...RETURN_FIELDS, ...OTHER_FIELDS, ['recoveredPackages'], ['ecInTo'], ['newArrival']].map(a=>a[0]);
     keys.forEach(k=>{
       const el = $('f_'+k); if(!el) return;
       const v = (ovr && rec) ? rec[k] : '';
@@ -388,7 +410,7 @@
       const res = await fetchWithTimeout(API_URL + (API_URL.indexOf('?')>=0?'&':'?') + 't=' + Date.now(), {}, 15000);
       const json = await res.json();
       // 大表是預先排好整年日期的，沒填資料的日子不算「有登錄」
-      const hasData = r => CHANNELS.some(([k])=>num(r[k])) || ['returnIn','returnShelved','storeReturn','weeklyCollect','recoveredPackages','newArrival','storeHandle'].some(k=>num(r[k]));
+      const hasData = r => CHANNELS.some(([k])=>num(r[k])) || SHIP_FIELDS.some(([k])=>num(r[k])) || ['returnIn','returnShelved','storeReturn','weeklyCollect','recoveredPackages','newArrival','storeHandle'].some(k=>num(r[k]));
       records = (json.records||[]).filter(r=>r.date && hasData(r));
       const bn = $('backendNote');
       if(bn){
@@ -405,7 +427,7 @@
     const date = $('dateIn').value;
     if(!date){ setStatus('請先選擇日期', 'err'); return; }
     const payload = { date, mode: $('ovrChk').checked ? 'overwrite' : 'add' };
-    [...CHANNELS, ...RETURN_FIELDS, ...OTHER_FIELDS, ['recoveredPackages'], ['newArrival','新品追加上架']].forEach(([k])=>{
+    [...CHANNELS, ...SHIP_FIELDS, ...RETURN_FIELDS, ...OTHER_FIELDS, ['recoveredPackages'], ['newArrival','新品追加上架']].forEach(([k])=>{
       const v = val(k); if(v!=='') payload[k] = num(v);
     });
     if(val('ecInTo').trim()!=='') payload.ecInTo = val('ecInTo').trim();
@@ -431,7 +453,7 @@
     }
     btn.disabled = false; btn.textContent = '送出登錄';
     if(ok){
-      if(serverMode && serverCols < 24) setStatus('⚠ 大表程式不是最新版（送出時它回報 '+serverCols+' 欄、版本「'+(serverVer||'無')+'」，需要 24 欄；「EC 進倉到幾號」不會被存下來）：請把新版 Apps Script 貼上、儲存，再「管理部署作業 → 編輯 → 新版本」部署。若頁面頂端顯示綠字，請按 Ctrl+F5 重新整理頁面（可能是舊的網頁快取）', 'err');
+      if(serverMode && serverCols < 29) setStatus('⚠ 大表程式不是最新版（送出時它回報 '+serverCols+' 欄、版本「'+(serverVer||'無')+'」，需要 29 欄；「出貨」等新欄位不會被存下來）：請把新版 Apps Script 貼上、儲存，再「管理部署作業 → 編輯 → 新版本」部署。若頁面頂端顯示綠字，請按 Ctrl+F5 重新整理頁面（可能是舊的網頁快取）', 'err');
       else if(!serverMode) setStatus('⚠ 已寫入，但大表程式還是舊版（不會累加）：請到 Apps Script 重新部署新版本，並確認網址是同一個部署', 'err');
       else setStatus($('ovrChk').checked ? '✓ 已修正大表（'+date+'）' : '✓ 已累加到大表（'+date+'）', 'ok');
       await loadRecords(); fillForm(date);
@@ -445,7 +467,7 @@
   function recRowHtml(r){
     const total = r.total!==''&&r.total!==undefined ? num(r.total) : CHANNELS.reduce((s,[k])=>s+num(r[k]),0);
     return `<div class="rec"><div><div class="d">${esc(r.date)}</div>
-      <div class="m">訂單 ${total}・撤退貨進倉 ${num(r.returnIn)}${(num(r.ecReturn)||num(r.storeRecall))?'（EC '+num(r.ecReturn)+'／門市 '+num(r.storeRecall)+'）':''}・上架 ${num(r.returnShelved)}・門市撤貨處理 ${num(r.storeHandle)}・撤貨出倉 ${num(r.recoveredPackages)}${r.ecInTo?'（EC 進倉到 '+r.ecInTo+'）':''}・新品追加上架 ${num(r.newArrival)}</div></div>
+      <div class="m">訂單 ${total}・出貨 ${num(r.shipTotal)||SHIP_FIELDS.reduce((a,[k])=>a+num(r[k]),0)}・撤退貨進倉 ${num(r.returnIn)}${(num(r.ecReturn)||num(r.storeRecall))?'（EC '+num(r.ecReturn)+'／門市 '+num(r.storeRecall)+'）':''}・上架 ${num(r.returnShelved)}・門市撤貨處理 ${num(r.storeHandle)}・撤貨出倉 ${num(r.recoveredPackages)}${r.ecInTo?'（EC 進倉到 '+r.ecInTo+'）':''}・新品追加上架 ${num(r.newArrival)}</div></div>
       <button class="smallbtn" data-edit="${esc(r.date)}">編輯</button></div>`;
   }
   function renderRecords(){
@@ -510,6 +532,72 @@
   }
   function legend(items){ return `<div class="lgd">${items.map(i=>`<span><i style="background:${i.c}"></i>${esc(i.n)}</span>`).join('')}</div>`; }
 
+
+  // ===== 儀表板最上方：整體狀況（不受下方「最近幾天」影響，永遠看今天）=====
+  function overviewHtml(){
+    const fmtD = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+    const today = new Date(), todayS = fmtD(today);
+    const byDate = {}; records.forEach(r=>{ byDate[r.date] = r; });
+    const back = n => { const d = new Date(today); d.setDate(d.getDate()-n); return fmtD(d); };
+    const items = [], alerts = [];
+    const sorted = records.slice().sort((a,b)=> a.date<b.date?-1:1);
+    const last = sorted.length ? sorted[sorted.length-1] : null;
+    const dow = today.getDay();
+    // 1) 今天登錄了沒
+    const todayRec = byDate[todayS];
+    let regTxt, regCls;
+    if(todayRec){ regTxt = '今天已登錄'; regCls = 'ok'; }
+    else { const gap = last ? Math.round((new Date(todayS)-new Date(last.date))/86400000) : null;
+      regTxt = last ? '今天還沒登錄（最近一筆 '+last.date.slice(5).replace('-','/')+'）' : '還沒有任何登錄'; regCls = (gap!==null && gap>=2 && dow!==0 && dow!==1) ? 'bad' : 'warn';
+      if(gap!==null && gap>=2 && dow!==0 && dow!==1) alerts.push('已經 '+gap+' 天沒有登錄，請確認是否漏登'); }
+    // 2) 今日訂單 vs 近 4 週同星期平均、vs 昨天
+    const tot = r => r ? chTotal(r) : 0;
+    const sameDow = [7,14,21,28].map(n=>byDate[back(n)]).filter(Boolean).map(tot).filter(v=>v>0);
+    const avgDow = sameDow.length ? sameDow.reduce((a,b)=>a+b,0)/sameDow.length : 0;
+    const tv = tot(todayRec), yv = tot(byDate[back(1)]);
+    let ordSub = '';
+    if(todayRec && avgDow){ const p = Math.round((tv-avgDow)/avgDow*100); ordSub = '較近4週週'+WD[dow]+'平均 '+(p>=0?'▲':'▼')+Math.abs(p)+'%';
+      if(p>=30) alerts.push('今天訂單量偏高（比平常週'+WD[dow]+'多 '+p+'%），人力可能吃緊');
+      if(p<=-30) alerts.push('今天訂單量偏低（比平常週'+WD[dow]+'少 '+Math.abs(p)+'%），確認是否漏登'); }
+    else if(todayRec && yv){ const p = Math.round((tv-yv)/yv*100); ordSub = '較昨天 '+(p>=0?'▲':'▼')+Math.abs(p)+'%'; }
+    // 3) 本週累計 vs 上週同期（週一到今天）
+    const mondayOff = (dow+6)%7;
+    let wk = 0, pwk = 0;
+    for(let i=0;i<=mondayOff;i++){ wk += tot(byDate[back(i)]); pwk += tot(byDate[back(i+7)]); }
+    const wkP = pwk ? Math.round((wk-pwk)/pwk*100) : null;
+    // 4) 撤退貨積壓
+    const pending = activeRemain(todayS, true);
+    let in7 = 0, sh7 = 0;
+    for(let i=0;i<7;i++){ const r = byDate[back(i)]; if(r){ in7 += num(r.returnIn); sh7 += num(r.returnShelved); } }
+    const perDay = sh7/7;
+    const eta = (pending>0 && perDay>0) ? Math.ceil(pending/perDay) : null;
+    const prev7 = activeRemain(back(7), true), diff = pending - prev7;
+    if(in7>0 && sh7 < in7*0.8) alerts.push('近 7 天撤退貨上架（'+fmt(sh7)+'）少於進倉（'+fmt(in7)+'），積壓還在增加');
+    const act = sorted.filter(x=>num(x.returnIn)||num(x.returnShelved)).slice(-3);
+    if(act.length===3 && num(act[0].returnRemaining)<num(act[1].returnRemaining) && num(act[1].returnRemaining)<num(act[2].returnRemaining)) alerts.push('撤退貨未上架已連續 3 次登錄都在增加');
+    // 5) 出貨：今日出貨率、待出貨積壓
+    const shipOf = r => r ? SHIP_FIELDS.reduce((a,[k])=>a+num(r[k]),0) : 0;
+    const hasShip = records.some(r=>shipOf(r)>0);
+    const shipT = shipOf(todayRec), shipRate = (todayRec && tv) ? Math.round(shipT/tv*100) : null;
+    const shipPend = activeShipRemain(todayS, true), shipPrev = activeShipRemain(back(7), true), shipDiff = shipPend - shipPrev;
+    if(hasShip && todayRec && tv && shipT < tv*0.9) alerts.push('今天出貨 '+fmt(shipT)+' 單，少於訂單 '+fmt(tv)+' 單（出貨率 '+shipRate+'%），待出貨增加');
+    if(hasShip && shipPend>0 && shipDiff>0 && shipPrev>=0 && shipDiff > Math.max(50, tv*0.3)) alerts.push('待出貨積壓比 7 天前多了 '+fmt(shipDiff)+' 單');
+    const chip = (t,c) => `<span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;background:${c==='ok'?'rgba(10,122,65,.12)':c==='bad'?'rgba(179,38,30,.12)':'rgba(178,106,0,.14)'};color:${c==='ok'?'#0A7A41':c==='bad'?'#B3261E':'#B26A00'};">${t}</span>`;
+    return `<div class="card"><h3>整體狀況　<small style="color:var(--text-mute);font-weight:600;">${todayS.slice(5).replace('-','/')}（週${WD[dow]}）</small></h3>
+      <div style="margin-bottom:10px;">${chip((regCls==='ok'?'✓ ':'⚠ ')+regTxt, regCls)}</div>
+      <div class="kpis" style="margin-bottom:8px;">
+        <div class="kpi"><div class="v sm">${todayRec?fmt(tv):'—'}</div><div class="l">今日訂單</div><div class="dl">${ordSub||'&nbsp;'}</div></div>
+        <div class="kpi"><div class="v sm">${fmt(wk)}</div><div class="l">本週累計</div><div class="dl ${wkP===null?'':wkP>=0?'up':'dn'}">${wkP===null?'&nbsp;':'較上週同期 '+(wkP>=0?'▲':'▼')+Math.abs(wkP)+'%'}</div></div>
+        <div class="kpi"><div class="v sm" style="${pending>0?'color:#B3261E;':''}">${fmt(pending)}</div><div class="l">撤退貨未上架</div><div class="dl ${diff>0?'dn':diff<0?'up':''}">${diff===0?'與 7 天前持平':'較 7 天前 '+(diff>0?'▲':'▼')+fmt(Math.abs(diff))}</div></div>
+      </div>
+      ${hasShip?`<div class="kpis" style="margin-bottom:8px;">
+        <div class="kpi"><div class="v sm">${todayRec?fmt(shipT):'—'}</div><div class="l">今日出貨</div><div class="dl">${shipRate===null?'&nbsp;':'出貨率 '+shipRate+'%'}</div></div>
+        <div class="kpi"><div class="v sm" style="${shipPend>0?'color:#B3261E;':''}">${fmt(shipPend)}</div><div class="l">待出貨累計</div><div class="dl ${shipDiff>0?'dn':shipDiff<0?'up':''}">${shipDiff===0?'與 7 天前持平':'較 7 天前 '+(shipDiff>0?'▲':'▼')+fmt(Math.abs(shipDiff))}</div></div>
+      </div>`:`<div class="hint">還沒有出貨登錄；到「登錄」填「出貨」後，這裡會顯示今日出貨率和待出貨積壓。</div>`}
+      <div class="hint" style="margin-top:4px;">${eta!==null?'照近 7 天平均每天上架 '+fmt(perDay)+' 件，未上架約 <b>'+eta+' 天</b>可清完。':(pending>0?'近 7 天沒有上架紀錄，無法估算清完時間。':'目前沒有積壓。')}</div>
+      ${alerts.length?`<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">${alerts.map(a=>`<div style="padding:8px 10px;border-radius:10px;background:rgba(178,106,0,.12);font-size:14px;line-height:1.5;">⚠ ${esc(a)}</div>`).join('')}</div>`:`<div class="hint" style="color:#0A7A41;">✓ 目前沒有需要注意的項目</div>`}
+    </div>`;
+  }
   function renderDash(){
     // 依「日曆」算最近 N 天（含今天），沒登錄的日子留空
     const fmtD = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -519,7 +607,7 @@
     const byDate = {}; records.forEach(r=>{ byDate[r.date] = r; });
     const slots = days.map(d=> ({ date:d, rec: byDate[d] || null }));
     const rows = slots.filter(s=>s.rec).map(s=>s.rec);
-    if(!rows.length){ $('dashBody').innerHTML = `<div class="placeholder">${days[0]} ～ ${days[days.length-1]} 這段時間還沒有登錄資料</div>`; return; }
+    if(!rows.length){ $('dashBody').innerHTML = overviewHtml() + `<div class="placeholder">${days[0]} ～ ${days[days.length-1]} 這段時間還沒有登錄資料</div>`; return; }
 
     const totals = slots.map(s=> s.rec ? chTotal(s.rec) : 0);
     const sum = totals.reduce((a,b)=>a+b,0);
@@ -586,7 +674,7 @@
     // 6) 數字表
     const tbl = `<table class="dtbl"><tr><th>日期</th>${VG.map(g=>`<th>${g.n}</th>`).join('')}<th>合計</th><th>進倉</th><th>上架</th></tr>${slots.filter(s=>s.rec).reverse().map(s=>`<tr><td>${s.date.slice(5).replace('-','/')}</td>${VG.map(g=>`<td>${fmt(g.keys.reduce((a,k)=>a+num(s.rec[k]),0))}</td>`).join('')}<td><b>${fmt(chTotal(s.rec))}</b></td><td>${fmt(num(s.rec.returnIn))}</td><td>${fmt(num(s.rec.returnShelved))}</td></tr>`).join('')}</table>`;
 
-    $('dashBody').innerHTML = `
+    $('dashBody').innerHTML = overviewHtml() + `
       <div class="kpis">
         <div class="kpi"><div class="v">${fmt(sum)}</div><div class="l">訂單總量</div>${delta===null?'':`<div class="dl ${delta>=0?'up':'dn'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)}% 較前 ${dashDays} 天</div>`}</div>
         <div class="kpi"><div class="v">${fmt(sum/rows.length)}</div><div class="l">日均訂單</div></div>
