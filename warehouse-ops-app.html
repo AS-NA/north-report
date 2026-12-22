@@ -637,6 +637,19 @@
     });
     return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">${out}<text x="${cx}" y="${cy+(centerSmall?2:6)}" text-anchor="middle" font-size="${String(centerBig).length>5?17:21}" font-weight="800" fill="var(--text)">${esc(centerBig||'')}</text>${centerSmall?`<text x="${cx}" y="${cy+18}" text-anchor="middle" font-size="11" fill="var(--text-mute)">${esc(centerSmall)}</text>`:''}</svg>`;
   }
+
+  const PIE_COLORS = ['#2F6FDE','#E8743B','#2BA84A','#8E5BD9','#D4A017','#16A2B8','#C2185B','#8A8F98','#5C6BC0','#00897B'];
+  // 圓形圖卡：左邊圓餅（中間顯示合計），右邊圖例（名稱、數字、占比）
+  function pieCard(title, items, centerBig, centerSmall, note, wide){
+    const list = items.filter(x=>x.v>0).map((x,i)=>({...x, c: x.c || PIE_COLORS[i%PIE_COLORS.length]}));
+    const tot = list.reduce((a,x)=>a+x.v,0);
+    if(!tot) return `<div class="card${wide?' wide':''}"><h3>${esc(title)}</h3><div class="hint">這段期間沒有資料。</div></div>`;
+    return `<div class="card${wide?' wide':''}"><h3>${esc(title)}</h3>
+      <div style="display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:center;">
+        <div>${pieSvg(list, 170, centerBig, centerSmall)}</div>
+        <div style="flex:1;min-width:200px;">${list.map(x=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:15px;" data-tip="${esc(x.l+'：'+fmt(x.v)+'（'+Math.round(x.v/tot*100)+'%）')}"><i style="width:12px;height:12px;border-radius:50%;background:${x.c};flex:none"></i><span style="flex:1">${esc(x.l)}</span><b style="font-family:var(--font-mono)">${fmt(x.v)}</b><span style="width:46px;text-align:right;color:var(--text-mute)">${Math.round(x.v/tot*100)}%</span></div>`).join('')}</div>
+      </div>${note?`<div class="hint">${note}</div>`:''}</div>`;
+  }
   // 逐日、逐通路算「隔天未出貨」：從第一次有出貨登錄那天起，每個通路 = 前一天未出 + 當天轉單 − 當天出貨（最低 0）
   function shipChain(){
     const out = {}; let prev = SHIP_GROUPS.map(()=>0), started = false;
@@ -732,7 +745,7 @@
     const hasShipRange = rows.some(r=>shipOf2(r)>0);
     let shipHtml = '';
     if(!hasShipRange){
-      shipHtml = `<div class="card"><h3>出貨</h3><div class="hint">這段期間還沒有出貨資料。到「登錄」填「出貨」（或由機器人寫入大表 Y～AC 欄）後，這裡會顯示出貨率、每日訂單 vs 出貨、各類出貨與待出貨累計。</div></div>`;
+      shipHtml = `<div class="card wide"><h3>出貨</h3><div class="hint">這段期間還沒有出貨資料。到「登錄」填「出貨」（或由機器人寫入大表的出貨欄位）後，這裡會出現「已出貨 vs 未出貨」「隔天未出貨各通路」圓形圖、出貨率與待出貨走勢。下面先顯示目前的訂單分布，這些就是之後要出貨的量。</div></div>` + pieCard('各通路訂單占比（待出貨基數）', chSum.map(x=>({l:x.l, v:x.v})), fmt(sum), '訂單總量');
     }else{
       const ordT = sum, shipT = rows.reduce((a,r)=>a+shipOf2(r),0);
       const ordShipDays = rows.filter(r=>shipOf2(r)>0), ordOfShipDays = ordShipDays.reduce((a,r)=>a+chTotal(r),0);
@@ -792,11 +805,14 @@
         <div class="kpi"><div class="v" style="${lastShipRem>0?'color:#B3261E;':''}">${fmt(lastShipRem)}</div><div class="l">待出貨累計</div>${b2bPcs?`<div class="dl">B2B 出貨 ${fmt(b2bPcs)} 件</div>`:''}</div>
       </div>
       ${pieHtml}
-      <div class="card"><h3>每日訂單 vs 出貨</h3>${legend([{n:'訂單',c:'var(--s1)'},{n:'出貨',c:'var(--s2)'}])}
+      <div class="card wide"><h3>各通路出貨率</h3>
+        <div style="display:flex;flex-wrap:wrap;gap:18px;justify-content:space-around;">${catRows.map(c=>`<div style="text-align:center;min-width:120px;" data-tip="${esc(c.n+'\n訂單 '+fmt(c.o)+'\n出貨 '+fmt(c.sh)+(c.pct!==null?'\n出貨率 '+c.pct+'%':''))}">${pieSvg([{l:'已出貨',v:Math.min(c.sh,c.o),c:'#2BA84A'},{l:'未出貨',v:Math.max(0,c.o-c.sh),c:'#B3261E'}], 118, c.pct===null?'—':c.pct+'%', '')}<div style="font-weight:800;margin-top:2px;">${esc(c.n)}</div><div class="hint" style="margin:0">出 ${fmt(c.sh)}／訂 ${fmt(c.o)}</div></div>`).join('')}</div>
+        <div class="hint">綠色＝已出貨，紅色＝未出貨；出貨率低於 90% 請留意。官網＝宅配＋超取＋國際；店取＋團購合成一類。</div></div>
+      ${pieCard('期間出貨 vs 未出貨', [{l:'已出貨', v:Math.min(shipT, ordOfShipDays), c:'#2BA84A'},{l:'未出貨', v:Math.max(0, ordOfShipDays-shipT), c:'#B3261E'}], rate+'%', '出貨率', '只計算有登錄出貨的 '+ordShipDays.length+' 天。')}
+      <details class="card wide"><summary>看每日趨勢（長條／折線）</summary>
+        <div style="margin-top:10px"><h3>每日訂單 vs 出貨</h3>${legend([{n:'訂單',c:'var(--s1)'},{n:'出貨',c:'var(--s2)'}])}
         <svg viewBox="0 0 ${W} ${sH}" width="100%">${pairBars}</svg>
-        <div class="hint">點一下長條看當天訂單、出貨、出貨率與待出貨累計。</div></div>
-      <div class="card"><h3>各類出貨率</h3>${catHtml}<div class="hint">出貨率＝期間出貨 ÷ 期間訂單，低於 90% 會標紅。官網＝宅配＋超取＋國際；店取＋團購合成一類。</div></div>
-      ${remPts.length>1?`<div class="card"><h3>待出貨累計走勢</h3><svg viewBox="0 0 ${W} ${lh+16}" width="100%">${line}</svg><div class="hint">曲線往上代表出貨跟不上訂單，積壓增加；往下代表在消化積壓。</div></div>`:''}`;
+        ${remPts.length>1?`<h3 style="margin-top:14px">待出貨累計走勢</h3><svg viewBox="0 0 ${W} ${lh+16}" width="100%">${line}</svg>`:''}</div></details>`;
     }
 
     // 6) 數字表
@@ -813,18 +829,19 @@
         <div class="kpi"><div class="v sm">${fmt(S('recoveredPackages'))}</div><div class="l">撤貨出倉</div></div>
         <div class="kpi"><div class="v sm">${fmt(S('newArrival'))}</div><div class="l">新品追加上架</div></div>
       </div>`;
-    const dayCard = `<div class="card"><h3>每日訂單量</h3>${legend(VG)}
+    const grpCard = pieCard('訂單類別占比', VG.map(g=>({l:g.n, v:g.keys.reduce((a,k)=>a+S(k),0)})), fmt(sum), '訂單總量');
+    const dayCard = `<details class="card wide"><summary>看每日訂單趨勢（長條）</summary><h3 style="margin-top:10px">每日訂單量</h3>${legend(VG)}
         <svg viewBox="0 0 ${W} ${H}" width="100%">${dayBars}</svg>
-        <div class="hint">尖峰：${slots[peakI].date.slice(5).replace('-','/')}（週${WD[dowOf(slots[peakI].date)]}）${fmt(totals[peakI])} 單。點一下長條看各通路。</div></div>`;
-    const chCard = `<div class="card"><h3>各通路占比</h3>${hbars(chSum,'','')}</div>`;
-    const wdCard = `<div class="card"><h3>星期別平均訂單量</h3>
-        <svg viewBox="0 0 308 122" width="100%">${wdCols}</svg>
-        <div class="hint">看哪幾天最忙，用來排人力。顏色最深的是平均最高的那天。</div></div>`;
-    const retCard = `<div class="card"><h3>撤退貨：進倉 vs 上架</h3>${legend([{n:'撤退貨進倉',c:'var(--s1)'},{n:'上架數量',c:'var(--s2)'}])}
+        <div class="hint">尖峰：${slots[peakI].date.slice(5).replace('-','/')}（週${WD[dowOf(slots[peakI].date)]}）${fmt(totals[peakI])} 單。點一下長條看各通路。</div></details>`;
+    const chCard = pieCard('各通路訂單占比', chSum.map(x=>({l:x.l, v:x.v})), fmt(sum), '訂單總量', '點一下圓餅或右邊列表看各通路數字。');
+    const wdCard = pieCard('各星期訂單占比（看哪幾天最忙，用來排人力）', [1,2,3,4,5,6,0].map(w=>({l:'週'+WD[w], v:wdAgg[w].s})), fmt(sum), '期間訂單');
+    const retCard = `<details class="card wide"><summary>看每日撤退貨進倉 vs 上架（長條）</summary><h3 style="margin-top:10px">撤退貨：進倉 vs 上架</h3>${legend([{n:'撤退貨進倉',c:'var(--s1)'},{n:'上架數量',c:'var(--s2)'}])}
         <svg viewBox="0 0 ${W} ${rH}" width="100%">${retBars}</svg>
-        <div class="hint">期間累計：進倉 ${fmt(returnIn)}（EC退貨 ${fmt(S('ecReturn'))}、門市撤貨 ${fmt(S('storeRecall'))}）、上架 ${fmt(shelved)}、目前累計尚未上架 ${fmt(pending)}。</div></div>`;
-    const storeCard = `<div class="card"><h3>門市作業合計</h3>${hbars(storeItems,'var(--s3)','')}</div>`;
-    const staffCard = staffItems.length?`<div class="card"><h3>同仁撤貨處理量</h3>${hbars(staffItems.map(x=>({...x, pct: staffSum?Math.round(x.v/staffSum*100):0})),'var(--s1)','')}</div>`:'';
+        <div class="hint">期間累計：進倉 ${fmt(returnIn)}（EC退貨 ${fmt(S('ecReturn'))}、門市撤貨 ${fmt(S('storeRecall'))}）、上架 ${fmt(shelved)}、目前累計尚未上架 ${fmt(pending)}。</div></details>`;
+    const retPie1 = pieCard('撤退貨上架進度', [{l:'已上架', v:Math.min(shelved, returnIn), c:'#2BA84A'},{l:'尚未上架', v:Math.max(0, returnIn-shelved), c:'#B3261E'}], returnIn?Math.round(Math.min(shelved,returnIn)/returnIn*100)+'%':'—', '上架率', '期間進倉 '+fmt(returnIn)+'、上架 '+fmt(shelved)+'；目前累計未上架 '+fmt(pending)+'。');
+    const retPie2 = pieCard('撤退貨進倉來源', [{l:'EC 退貨', v:S('ecReturn'), c:'#2F6FDE'},{l:'門市撤貨', v:S('storeRecall'), c:'#E8743B'}], fmt(S('ecReturn')+S('storeRecall')), '進倉件數');
+    const storeCard = pieCard('門市作業各項占比', storeItems.map(x=>({l:x.l, v:x.v})), fmt(storeItems.reduce((a,x)=>a+x.v,0)), '作業量');
+    const staffCard = staffItems.length ? pieCard('同仁撤貨處理量', staffItems.map(x=>({l:x.l, v:x.v})), fmt(staffSum), '處理量') : '';
     const tblCard = `<details class="card wide"><summary>看數字表</summary><div style="overflow-x:auto;margin-top:10px">${tbl}</div></details>`;
     const rangeNote = `<div class="hint">統計範圍：${days[0]} ～ ${days[days.length-1]}（共 ${days.length} 天，其中 ${rows.length} 天有登錄；日均用有登錄的天數算）</div>`;
     const TABS = [['home','總覽'],['ship','出貨'],['orders','訂單'],['ret','撤退貨・門市']];
@@ -832,10 +849,10 @@
     const tabBar = `<div class="dtabs">${TABS.map(([k,l])=>`<div class="dtab${k===dashTab?' active':''}" data-dt="${k}">${l}</div>`).join('')}</div>`;
     const ov = overviewHtml().replace('<div class="card">','<div class="card wide">');
     let content = '';
-    if(dashTab==='home')   content = ov + kpiHtml + dayCard + chCard;
+    if(dashTab==='home')   content = ov + kpiHtml + chCard + grpCard + dayCard;
     if(dashTab==='ship')   content = shipHtml;
-    if(dashTab==='orders') content = dayCard + chCard + wdCard;
-    if(dashTab==='ret')    content = retCard + storeCard + staffCard + '<div class="card" id="dashRf"></div>' + tblCard;
+    if(dashTab==='orders') content = chCard + grpCard + wdCard + dayCard;
+    if(dashTab==='ret')    content = retPie1 + retPie2 + retCard + storeCard + staffCard + '<div class="card" id="dashRf"></div>' + tblCard;
     $('dashBody').innerHTML = tabBar + `<div class="dgrid">` + content + rangeNote + `</div>`;
     renderDashRf();
   }
@@ -854,7 +871,10 @@
       return {g, total:st.length, done:done.length, going:going.length, avg: mins.length?Math.round(mins.reduce((a,b)=>a+b,0)/mins.length):0};
     }).filter(x=>x.total);
     const allT = rows.reduce((s,x)=>s+x.total,0), allD = rows.reduce((s,x)=>s+x.done,0);
+    const allG = rows.reduce((s,x)=>s+x.going,0);
     el.innerHTML = `<h3>門市整新進度　${cycleLabel(cycleMon(new Date()))}</h3>
+      <div style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:center;margin-bottom:8px;">${pieSvg([{l:'已完成',v:allD,c:'#2BA84A'},{l:'整理中',v:allG,c:'#E8743B'},{l:'尚未開始',v:Math.max(0,allT-allD-allG),c:'#C9D4E5'}], 150, allT?Math.round(allD/allT*100)+'%':'—', '完成率')}
+        <div class="lgd" style="flex-direction:column;align-items:flex-start;gap:6px;"><span><i style="background:#2BA84A"></i>已完成 ${allD} 間</span><span><i style="background:#E8743B"></i>整理中 ${allG} 間</span><span><i style="background:#C9D4E5"></i>尚未開始 ${Math.max(0,allT-allD-allG)} 間</span></div></div>
       <div class="hint" style="margin:0 0 8px">全部 ${allT} 間，已完成 ${allD} 間（${allT?Math.round(allD/allT*100):0}%）</div>
       ${rows.map(x=>`<div class="barrow" data-tip="${x.g}排程\n完成 ${x.done} / ${x.total}\n整理中 ${x.going}${x.avg?'\n平均用時 '+x.avg+' 分鐘':''}"><div class="n">${x.g}</div><div class="t"><div class="f" style="width:${Math.round(x.done/x.total*100)}%;background:var(--s3)"></div></div><div class="c">${x.done}/${x.total}</div></div>${x.avg?`<div class="hint" style="margin:-4px 0 6px 94px">平均用時 ${x.avg} 分鐘</div>`:''}`).join('')}`;
   }
