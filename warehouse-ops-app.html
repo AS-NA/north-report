@@ -946,9 +946,43 @@
     // 7) 出貨：每日訂單 vs 出貨、各類出貨率、待出貨累計
     const shipOf2 = r => SHIP_FIELDS.reduce((a,[k])=>a+num(r[k]),0);
     const hasShipRange = rows.some(r=>shipOf2(r)>0);
+    // 出貨狀況（選日期）：預設顯示「到」那天（或範圍內最後一個有登錄的日子）；沒登錄出貨的日子只顯示當天轉單
+    function shipDayCard(){
+      const chain = shipChain(), recBy = {}; rows.forEach(r=>{ recBy[r.date] = r; });
+      const dayList = rows.map(r=>r.date).sort();
+      const sel = (shipPieDate && days.indexOf(shipPieDate)>=0) ? shipPieDate : (dayList.length ? dayList[dayList.length-1] : days[days.length-1]);
+      const picker = `<input type="date" id="shipPieSel" class="wksel" style="font-size:15px;padding:4px 8px;" value="${sel}" min="${days[0]}" max="${days[days.length-1]}">`;
+      const head = `<h3>出貨狀況（圓形圖）　${picker}　<small style="font-weight:600;color:var(--text-mute)">週${WD[dowOf(sel)]}</small></h3>`;
+      const rec = recBy[sel], D = chain[sel];
+      if(!rec) return `<div class="card wide">${head}<div class="hint">${sel.slice(5).replace('-','/')} 沒有登錄資料。請換一天，或到「登錄」補登。</div></div>`;
+      const noShip = !D;
+      const ordArr = D ? D.ord : SHIP_GROUPS.map(g=>g.ord.reduce((a,k)=>a+num(rec[k]),0));
+      const shipArr = D ? D.ship : SHIP_GROUPS.map(()=>0);
+      const remArr = D ? D.rem : SHIP_GROUPS.map(()=>0);
+      const gRows = SHIP_GROUPS.map((g,gi)=>({g, o:ordArr[gi], sh:shipArr[gi], rem:remArr[gi], today: Math.max(0, ordArr[gi]-shipArr[gi])})).filter(x=>x.o||x.sh||x.rem);
+      const tO = gRows.reduce((a,x)=>a+x.o,0), tShip = gRows.reduce((a,x)=>a+x.sh,0), tRem = gRows.reduce((a,x)=>a+x.rem,0);
+      const orderPie = pieSvg(gRows.map(x=>({l:x.g.n, v:x.o, c:x.g.c})), 150, fmt(tO), '當天轉單');
+      if(noShip) return `<div class="card wide">${head}
+          <div class="hint" style="color:#B3261E;font-weight:700;">這一天還沒有登錄出貨數字（到「登錄」填各通路出貨，或由機器人寫入大表的出貨欄位）。先顯示當天的轉單：</div>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-around;align-items:flex-start;"><div style="text-align:center;">${orderPie}
+            <div class="lgd" style="justify-content:center">${gRows.map(x=>`<span><i style="background:${x.g.c}"></i>${esc(x.g.n)} ${fmt(x.o)}</span>`).join('')}</div></div></div></div>`;
+      const donut = pieSvg([{l:'已出貨', v:Math.min(tShip,tO)||0, c:'#2BA84A'},{l:'未出貨', v:Math.max(0,tO-tShip), c:'#B3261E'}], 150, tO ? Math.round(Math.min(tShip,tO)/tO*100)+'%' : '—', '出貨率');
+      const pie2 = tRem>0 ? pieSvg(gRows.filter(x=>x.rem>0).map(x=>({l:x.g.n, v:x.rem, c:x.g.c})), 150, fmt(tRem), '隔天未出貨') : '';
+      return `<div class="card wide">${head}
+          <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-around;align-items:flex-start;">
+            <div style="text-align:center;"><div class="hint" style="margin:0 0 4px">當天轉單 ${fmt(tO)}：已出 vs 未出</div>${donut}
+              <div class="lgd" style="justify-content:center"><span><i style="background:#2BA84A"></i>已出貨 ${fmt(Math.min(tShip,tO))}</span><span><i style="background:#B3261E"></i>未出貨 ${fmt(Math.max(0,tO-tShip))}</span></div></div>
+            <div style="text-align:center;"><div class="hint" style="margin:0 0 4px">隔天未出貨（累計）各通路占比</div>${pie2||'<div class="hint" style="padding:50px 10px;color:#0A7A41;">✓ 沒有未出貨</div>'}
+              ${tRem>0?`<div class="lgd" style="justify-content:center">${gRows.filter(x=>x.rem>0).map(x=>`<span><i style="background:${x.g.c}"></i>${esc(x.g.n)} ${fmt(x.rem)}</span>`).join('')}</div>`:''}</div>
+          </div>
+          <div style="overflow-x:auto;margin-top:12px;"><table class="dtbl"><tr><th>通路</th><th>轉單</th><th>已出</th><th>當天未出</th><th>隔天未出(累計)</th></tr>
+            ${gRows.map(x=>`<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${x.g.c};margin-right:5px"></i>${esc(x.g.n)}</td><td>${fmt(x.o)}</td><td>${fmt(x.sh)}</td><td style="${x.today>0?'color:#B3261E;font-weight:700;':''}">${fmt(x.today)}</td><td style="${x.rem>0?'color:#B3261E;font-weight:700;':''}">${fmt(x.rem)}</td></tr>`).join('')}
+            <tr style="font-weight:800"><td>合計</td><td>${fmt(tO)}</td><td>${fmt(tShip)}</td><td>${fmt(Math.max(0,tO-tShip))}</td><td>${fmt(tRem)}</td></tr></table></div>
+          <div class="hint">「隔天未出貨」＝每個通路：前一天沒出完的＋當天轉單－當天出貨（最低 0）。沒出完的會自動帶到隔天。</div></div>`;
+    }
     let shipHtml = '';
     if(!hasShipRange){
-      shipHtml = `<div class="card wide"><h3>出貨</h3><div class="hint">這段期間還沒有出貨資料。到「登錄」填「出貨」（或由機器人寫入大表的出貨欄位）後，這裡會出現「已出貨 vs 未出貨」「隔天未出貨各通路」圓形圖、出貨率與待出貨走勢。下面先顯示目前的訂單分布，這些就是之後要出貨的量。</div></div>` + pieCard('各通路訂單占比（待出貨基數）', chSum.map(x=>({l:x.l, v:x.v})), fmt(sum), '訂單總量');
+      shipHtml = shipDayCard() + `<div class="card wide"><div class="hint">這段期間還沒有出貨資料，所以出貨率、待出貨走勢還不會出現。填了出貨之後（「登錄」頁，或機器人寫入大表）就會自動出現，日期用最上面的「從～到」選。</div></div>` + pieCard('各通路訂單占比（待出貨基數）', chSum.map(x=>({l:x.l, v:x.v})), fmt(sum), '訂單總量');
     }else{
       const ordT = sum, shipT = rows.reduce((a,r)=>a+shipOf2(r),0);
       const ordShipDays = rows.filter(r=>shipOf2(r)>0), ordOfShipDays = ordShipDays.reduce((a,r)=>a+chTotal(r),0);
@@ -970,30 +1004,7 @@
       const catRows = SHIP_GROUPS.map(g=>{ const o = g.ord.reduce((a,k)=>a+S(k),0), sh = S(g.k); return {n:g.n, o, sh, pct: o?Math.round(sh/o*100):null}; }).filter(c=>c.o||c.sh);
       const catHtml = catRows.map(c=>`<div class="barrow" data-tip="${esc(c.n+'\n訂單 '+fmt(c.o)+'\n出貨 '+fmt(c.sh)+(c.pct!==null?'\n出貨率 '+c.pct+'%':''))}"><div class="n">${esc(c.n)}</div><div class="t"><div class="f" style="width:${Math.min(100,c.pct||0)}%;background:${c.pct!==null&&c.pct<90?'#B3261E':'#2BA84A'}"></div></div><div class="c">${c.pct===null?'—':c.pct+'%'}<small>出 ${fmt(c.sh)}／訂 ${fmt(c.o)}</small></div></div>`).join('');
 
-      // ===== 最新一天：圓形圖（已出貨 vs 未出貨、隔天待出貨各通路占比）=====
-      const chain = shipChain();
-      const shipDaysList = ordShipDays.map(r=>r.date);
-      const lastDay = shipDaysList.length ? (shipDaysList.indexOf(shipPieDate)>=0 ? shipPieDate : shipDaysList[shipDaysList.length-1]) : null;
-      let pieHtml = '';
-      if(lastDay && chain[lastDay]){
-        const D = chain[lastDay];
-        const gRows = SHIP_GROUPS.map((g,gi)=>({g, o:D.ord[gi], sh:D.ship[gi], rem:D.rem[gi], today: Math.max(0, D.ord[gi]-D.ship[gi])})).filter(x=>x.o||x.sh||x.rem);
-        const tO = gRows.reduce((a,x)=>a+x.o,0), tS = gRows.reduce((a,x)=>a+Math.min(x.sh, x.o + 0*x.rem),0), tShip = gRows.reduce((a,x)=>a+x.sh,0), tRem = gRows.reduce((a,x)=>a+x.rem,0);
-        const donut = pieSvg([{l:'已出貨', v:Math.min(tShip,tO)||0, c:'#2BA84A'},{l:'未出貨', v:Math.max(0,tO-tShip), c:'#B3261E'}], 150, tO ? Math.round(Math.min(tShip,tO)/tO*100)+'%' : '—', '出貨率');
-        const pie2 = tRem>0 ? pieSvg(gRows.filter(x=>x.rem>0).map(x=>({l:x.g.n, v:x.rem, c:x.g.c})), 150, fmt(tRem), '隔天未出貨') : '';
-        const md = lastDay.slice(5).replace('-','/');
-        pieHtml = `<div class="card wide"><h3>出貨狀況（圓形圖）　<select id="shipPieSel" class="wksel" style="font-size:15px;padding:4px 8px;">${shipDaysList.slice().reverse().map(d=>`<option value="${d}"${d===lastDay?' selected':''}>${d.slice(5).replace('-','/')}（週${WD[dowOf(d)]}）</option>`).join('')}</select></h3>
-          <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:space-around;align-items:flex-start;">
-            <div style="text-align:center;"><div class="hint" style="margin:0 0 4px">當天轉單 ${fmt(tO)}：已出 vs 未出</div>${donut}
-              <div class="lgd" style="justify-content:center"><span><i style="background:#2BA84A"></i>已出貨 ${fmt(Math.min(tShip,tO))}</span><span><i style="background:#B3261E"></i>未出貨 ${fmt(Math.max(0,tO-tShip))}</span></div></div>
-            <div style="text-align:center;"><div class="hint" style="margin:0 0 4px">隔天未出貨（累計）各通路占比</div>${pie2||'<div class="hint" style="padding:50px 10px;color:#0A7A41;">✓ 沒有未出貨</div>'}
-              ${tRem>0?`<div class="lgd" style="justify-content:center">${gRows.filter(x=>x.rem>0).map(x=>`<span><i style="background:${x.g.c}"></i>${esc(x.g.n)} ${fmt(x.rem)}</span>`).join('')}</div>`:''}</div>
-          </div>
-          <div style="overflow-x:auto;margin-top:12px;"><table class="dtbl"><tr><th>通路</th><th>轉單</th><th>已出</th><th>當天未出</th><th>隔天未出(累計)</th></tr>
-            ${gRows.map(x=>`<tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${x.g.c};margin-right:5px"></i>${esc(x.g.n)}</td><td>${fmt(x.o)}</td><td>${fmt(x.sh)}</td><td style="${x.today>0?'color:#B3261E;font-weight:700;':''}">${fmt(x.today)}</td><td style="${x.rem>0?'color:#B3261E;font-weight:700;':''}">${fmt(x.rem)}</td></tr>`).join('')}
-            <tr style="font-weight:800"><td>合計</td><td>${fmt(tO)}</td><td>${fmt(tShip)}</td><td>${fmt(Math.max(0,tO-tShip))}</td><td>${fmt(tRem)}</td></tr></table></div>
-          <div class="hint">「隔天未出貨」＝每個通路：前一天沒出完的＋當天轉單－當天出貨（最低 0）。沒出完的會自動帶到隔天。</div></div>`;
-      }
+      const pieHtml = shipDayCard();
       // 待出貨累計（折線）
       const remPts = slots.map((s,i)=> (s.rec && s.rec.shipRemaining!==''&&s.rec.shipRemaining!=null && (num(s.rec.shipTotal)||num(s.rec.shipRemaining))) ? {i, v:num(s.rec.shipRemaining), d:s.date} : null).filter(Boolean);
       const vMin = Math.min(...remPts.map(p=>p.v)), vMax = Math.max(...remPts.map(p=>p.v)), lh = 130, padT = 22, padB = 12;
