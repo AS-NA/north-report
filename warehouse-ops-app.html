@@ -219,6 +219,7 @@
   ];
   const RETURN_FIELDS = [['ecReturn','EC退貨'], ['storeRecall','門市撤貨'], ['returnShelved','撤退貨上架']];   // 撤退貨進倉 = EC退貨 + 門市撤貨（自動加總存到 returnIn）
   const SHIP_FIELDS = [['shipOfficial','官網出貨'], ['shipPlatform','電商平台出貨'], ['shipStore','門市／B2B出貨']];   // 出貨（官網＝宅配＋超取＋國際；電商平台＝蝦皮＋樂天＋亞馬遜；門市／B2B＝商借＋店取＋門市B2B＋團購）
+  const B2B_PIECES = [['shipStorePieces','門市／B2B出貨件數']];   // 件數（不算進出貨單數）
   const OTHER_FIELDS = [['weeklyCollect','周徵貨量'], ['storeReturn','門市撤貨進倉']];
   // ====================
 
@@ -257,7 +258,8 @@
       </div>
       <div class="card"><h3>出貨・當天實際出貨單數</h3>
         ${SHIP_FIELDS.map(([k,l])=>numRow(k,l)).join('')}
-        <div class="totalbar"><span>出貨總計</span><b id="shipOut">0</b></div>
+        ${B2B_PIECES.map(([k,l])=>numRow(k,l)).join('')}
+        <div class="totalbar"><span>出貨總計（單數）</span><b id="shipOut">0</b></div>
         <div class="row"><label>累計待出貨（前一天待出貨＋今日訂單－今日出貨）</label><div class="auto" id="shipRemainOut">0</div></div>
         <div class="hint" style="margin-top:6px;">官網＝宅配＋超取＋國際宅配　電商平台＝蝦皮＋樂天＋亞馬遜　門市／B2B＝商借B2B＋店取＋門市B2B＋團購</div>
       </div>
@@ -350,7 +352,7 @@
   function renderSummary(dateStr){
     const r = records.find(x=>x.date===dateStr);
     const sorted = [...records].sort((a,b)=> a.date<b.date?-1:1).filter(x=>x.date<dateStr).slice(-7);
-    const dt = x => (x.total!==''&&x.total!==undefined) ? num(x.total) : CHANNELS.reduce((s,[k])=>s+num(x[k]),0);
+    const dt = x => CHANNELS.reduce((s,[k])=>s+num(x[k]),0);   // 訂單總數一律用各通路加總（不用大表上可能沒更新的「總數」欄）
     const rin = r?num(r.returnIn):0, rsh = r?num(r.returnShelved):0, tot = r?dt(r):0;
     const avg = sorted.length ? sorted.reduce((s,x)=>s+dt(x),0)/sorted.length : 0;
     // 進貨（新品追加上架）
@@ -375,7 +377,7 @@
   function fillForm(dateStr){
     const rec = records.find(r=>r.date===dateStr);
     const ovr = $('ovrChk').checked;
-    const keys = [...CHANNELS, ...SHIP_FIELDS, ...RETURN_FIELDS, ...OTHER_FIELDS, ['recoveredPackages'], ['ecInTo'], ['newArrival']].map(a=>a[0]);
+    const keys = [...CHANNELS, ...SHIP_FIELDS, ...B2B_PIECES, ...RETURN_FIELDS, ...OTHER_FIELDS, ['recoveredPackages'], ['ecInTo'], ['newArrival']].map(a=>a[0]);
     keys.forEach(k=>{
       const el = $('f_'+k); if(!el) return;
       const v = (ovr && rec) ? rec[k] : '';
@@ -410,7 +412,7 @@
       const res = await fetchWithTimeout(API_URL + (API_URL.indexOf('?')>=0?'&':'?') + 't=' + Date.now(), {}, 15000);
       const json = await res.json();
       // 大表是預先排好整年日期的，沒填資料的日子不算「有登錄」
-      const hasData = r => CHANNELS.some(([k])=>num(r[k])) || SHIP_FIELDS.some(([k])=>num(r[k])) || ['returnIn','returnShelved','storeReturn','weeklyCollect','recoveredPackages','newArrival','storeHandle'].some(k=>num(r[k]));
+      const hasData = r => CHANNELS.some(([k])=>num(r[k])) || SHIP_FIELDS.some(([k])=>num(r[k])) || num(r.shipStorePieces) || ['returnIn','returnShelved','storeReturn','weeklyCollect','recoveredPackages','newArrival','storeHandle'].some(k=>num(r[k]));
       records = (json.records||[]).filter(r=>r.date && hasData(r));
       const bn = $('backendNote');
       if(bn){
@@ -427,7 +429,7 @@
     const date = $('dateIn').value;
     if(!date){ setStatus('請先選擇日期', 'err'); return; }
     const payload = { date, mode: $('ovrChk').checked ? 'overwrite' : 'add' };
-    [...CHANNELS, ...SHIP_FIELDS, ...RETURN_FIELDS, ...OTHER_FIELDS, ['recoveredPackages'], ['newArrival','新品追加上架']].forEach(([k])=>{
+    [...CHANNELS, ...SHIP_FIELDS, ...B2B_PIECES, ...RETURN_FIELDS, ...OTHER_FIELDS, ['recoveredPackages'], ['newArrival','新品追加上架']].forEach(([k])=>{
       const v = val(k); if(v!=='') payload[k] = num(v);
     });
     if(val('ecInTo').trim()!=='') payload.ecInTo = val('ecInTo').trim();
@@ -453,7 +455,7 @@
     }
     btn.disabled = false; btn.textContent = '送出登錄';
     if(ok){
-      if(serverMode && serverCols < 29) setStatus('⚠ 大表程式不是最新版（送出時它回報 '+serverCols+' 欄、版本「'+(serverVer||'無')+'」，需要 29 欄；「出貨」等新欄位不會被存下來）：請把新版 Apps Script 貼上、儲存，再「管理部署作業 → 編輯 → 新版本」部署。若頁面頂端顯示綠字，請按 Ctrl+F5 重新整理頁面（可能是舊的網頁快取）', 'err');
+      if(serverMode && serverCols < 30) setStatus('⚠ 大表程式不是最新版（送出時它回報 '+serverCols+' 欄、版本「'+(serverVer||'無')+'」，需要 30 欄；「出貨」等新欄位不會被存下來）：請把新版 Apps Script 貼上、儲存，再「管理部署作業 → 編輯 → 新版本」部署。若頁面頂端顯示綠字，請按 Ctrl+F5 重新整理頁面（可能是舊的網頁快取）', 'err');
       else if(!serverMode) setStatus('⚠ 已寫入，但大表程式還是舊版（不會累加）：請到 Apps Script 重新部署新版本，並確認網址是同一個部署', 'err');
       else setStatus($('ovrChk').checked ? '✓ 已修正大表（'+date+'）' : '✓ 已累加到大表（'+date+'）', 'ok');
       await loadRecords(); fillForm(date);
@@ -465,9 +467,9 @@
   // ---------- 紀錄 ----------
   function ymd(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
   function recRowHtml(r){
-    const total = r.total!==''&&r.total!==undefined ? num(r.total) : CHANNELS.reduce((s,[k])=>s+num(r[k]),0);
+    const total = CHANNELS.reduce((s,[k])=>s+num(r[k]),0);
     return `<div class="rec"><div><div class="d">${esc(r.date)}</div>
-      <div class="m">訂單 ${total}・出貨 ${num(r.shipTotal)||SHIP_FIELDS.reduce((a,[k])=>a+num(r[k]),0)}・撤退貨進倉 ${num(r.returnIn)}${(num(r.ecReturn)||num(r.storeRecall))?'（EC '+num(r.ecReturn)+'／門市 '+num(r.storeRecall)+'）':''}・上架 ${num(r.returnShelved)}・門市撤貨處理 ${num(r.storeHandle)}・撤貨出倉 ${num(r.recoveredPackages)}${r.ecInTo?'（EC 進倉到 '+r.ecInTo+'）':''}・新品追加上架 ${num(r.newArrival)}</div></div>
+      <div class="m">訂單 ${total}・出貨 ${num(r.shipTotal)||SHIP_FIELDS.reduce((a,[k])=>a+num(r[k]),0)}${num(r.shipStorePieces)?'（B2B '+num(r.shipStorePieces)+' 件）':''}・撤退貨進倉 ${num(r.returnIn)}${(num(r.ecReturn)||num(r.storeRecall))?'（EC '+num(r.ecReturn)+'／門市 '+num(r.storeRecall)+'）':''}・上架 ${num(r.returnShelved)}・門市撤貨處理 ${num(r.storeHandle)}・撤貨出倉 ${num(r.recoveredPackages)}${r.ecInTo?'（EC 進倉到 '+r.ecInTo+'）':''}・新品追加上架 ${num(r.newArrival)}</div></div>
       <button class="smallbtn" data-edit="${esc(r.date)}">編輯</button></div>`;
   }
   function renderRecords(){
@@ -591,7 +593,7 @@
         <div class="kpi"><div class="v sm" style="${pending>0?'color:#B3261E;':''}">${fmt(pending)}</div><div class="l">撤退貨未上架</div><div class="dl ${diff>0?'dn':diff<0?'up':''}">${diff===0?'與 7 天前持平':'較 7 天前 '+(diff>0?'▲':'▼')+fmt(Math.abs(diff))}</div></div>
       </div>
       ${hasShip?`<div class="kpis" style="margin-bottom:8px;">
-        <div class="kpi"><div class="v sm">${todayRec?fmt(shipT):'—'}</div><div class="l">今日出貨</div><div class="dl">${shipRate===null?'&nbsp;':'出貨率 '+shipRate+'%'}</div></div>
+        <div class="kpi"><div class="v sm">${todayRec?fmt(shipT):'—'}</div><div class="l">今日出貨</div><div class="dl">${shipRate===null?'&nbsp;':'出貨率 '+shipRate+'%'}${(todayRec&&num(todayRec.shipStorePieces))?'<br>B2B '+fmt(num(todayRec.shipStorePieces))+' 件':''}</div></div>
         <div class="kpi"><div class="v sm" style="${shipPend>0?'color:#B3261E;':''}">${fmt(shipPend)}</div><div class="l">待出貨累計</div><div class="dl ${shipDiff>0?'dn':shipDiff<0?'up':''}">${shipDiff===0?'與 7 天前持平':'較 7 天前 '+(shipDiff>0?'▲':'▼')+fmt(Math.abs(shipDiff))}</div></div>
       </div>`:`<div class="hint">還沒有出貨登錄；到「登錄」填「出貨」後，這裡會顯示今日出貨率和待出貨積壓。</div>`}
       <div class="hint" style="margin-top:4px;">${eta!==null?'照近 7 天平均每天上架 '+fmt(perDay)+' 件，未上架約 <b>'+eta+' 天</b>可清完。':(pending>0?'近 7 天沒有上架紀錄，無法估算清完時間。':'目前沒有積壓。')}</div>
