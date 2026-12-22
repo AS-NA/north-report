@@ -673,6 +673,54 @@
     const staffItems = Object.keys(staffMap).map(n=>({l:n, v:staffMap[n]})).sort((a,b)=>b.v-a.v);
     const staffSum = staffItems.reduce((s,x)=>s+x.v,0);
 
+
+    // 7) 出貨：每日訂單 vs 出貨、各類出貨率、待出貨累計
+    const shipOf2 = r => SHIP_FIELDS.reduce((a,[k])=>a+num(r[k]),0);
+    const hasShipRange = rows.some(r=>shipOf2(r)>0);
+    let shipHtml = '';
+    if(!hasShipRange){
+      shipHtml = `<div class="card"><h3>出貨</h3><div class="hint">這段期間還沒有出貨資料。到「登錄」填「出貨」（或由機器人寫入大表 Y～AC 欄）後，這裡會顯示出貨率、每日訂單 vs 出貨、各類出貨與待出貨累計。</div></div>`;
+    }else{
+      const ordT = sum, shipT = rows.reduce((a,r)=>a+shipOf2(r),0);
+      const ordShipDays = rows.filter(r=>shipOf2(r)>0), ordOfShipDays = ordShipDays.reduce((a,r)=>a+chTotal(r),0);
+      const rate = ordOfShipDays ? Math.round(shipT/ordOfShipDays*100) : 0;
+      const b2bPcs = S('shipStorePieces');
+      const lastShipRem = (()=>{ const x = rows.filter(r=>r.shipRemaining!==''&&r.shipRemaining!=null&&(num(r.shipTotal)||num(r.shipRemaining))).slice(-1)[0]; return x ? num(x.shipRemaining) : 0; })();
+      // 每日訂單 vs 出貨（成對長條）
+      const oMax = Math.max(1, ...slots.map(s=>s.rec?Math.max(chTotal(s.rec),shipOf2(s.rec)):0));
+      const sH = 130, sbw = W/slots.length;
+      const pairBars = slots.map((s,i)=>{
+        const x = i*sbw; if(!s.rec) return '';
+        const a = chTotal(s.rec), b = shipOf2(s.rec), ha = a/oMax*(sH-34), hb = b/oMax*(sH-34), w = sbw*0.34;
+        const lab = (few || i%Math.ceil(slots.length/7)===0) ? `<text x="${(x+sbw/2).toFixed(1)}" y="${sH-4}" font-size="10.5" text-anchor="middle" fill="var(--text-mute)">${s.date.slice(5).replace('-','/')}</text>` : '';
+        const tip = s.date.slice(5).replace('-','/')+'\n訂單 '+fmt(a)+'\n出貨 '+fmt(b)+(a?'\n出貨率 '+Math.round(b/a*100)+'%':'')+(s.rec.shipRemaining!==''&&s.rec.shipRemaining!=null?'\n待出貨累計 '+fmt(num(s.rec.shipRemaining)):'');
+        return `<rect x="${(x+sbw*0.12).toFixed(1)}" y="${(sH-20-ha).toFixed(1)}" width="${w.toFixed(1)}" height="${ha.toFixed(1)}" rx="2" fill="var(--s1)"/><rect x="${(x+sbw*0.12+w+1).toFixed(1)}" y="${(sH-20-hb).toFixed(1)}" width="${w.toFixed(1)}" height="${hb.toFixed(1)}" rx="2" fill="var(--s2)"/>${lab}<rect x="${x.toFixed(1)}" y="0" width="${sbw.toFixed(1)}" height="${sH-18}" fill="transparent" data-tip="${esc(tip)}"/>`;
+      }).join('');
+      // 各類：訂單 vs 出貨
+      const catDefs = [
+        {n:'官網',     ord:['officialDelivery','officialPickup','intlDelivery'], ship:'shipOfficial'},
+        {n:'電商平台', ord:['shopee','rakuten','amazon'],                          ship:'shipPlatform'},
+        {n:'門市／B2B', ord:['b2bBorrow','storePickup','storeB2B','groupBuy'],     ship:'shipStore'}
+      ];
+      const catRows = catDefs.map(c=>{ const o = c.ord.reduce((a,k)=>a+S(k),0), sh = S(c.ship); return {n:c.n, o, sh, pct: o?Math.round(sh/o*100):null}; });
+      const catHtml = catRows.map(c=>`<div class="barrow" data-tip="${esc(c.n+'\n訂單 '+fmt(c.o)+'\n出貨 '+fmt(c.sh)+(c.pct!==null?'\n出貨率 '+c.pct+'%':''))}"><div class="n">${esc(c.n)}</div><div class="t"><div class="f" style="width:${Math.min(100,c.pct||0)}%;background:${c.pct!==null&&c.pct<90?'#B3261E':'var(--s2)'}"></div></div><div class="c">${c.pct===null?'—':c.pct+'%'}<small>出 ${fmt(c.sh)}／訂 ${fmt(c.o)}</small></div></div>`).join('');
+      // 待出貨累計（折線）
+      const remPts = slots.map((s,i)=> (s.rec && s.rec.shipRemaining!==''&&s.rec.shipRemaining!=null && (num(s.rec.shipTotal)||num(s.rec.shipRemaining))) ? {i, v:num(s.rec.shipRemaining), d:s.date} : null).filter(Boolean);
+      const rMaxS = Math.max(1, ...remPts.map(p=>p.v)), lh = 90;
+      const line = remPts.length>1 ? `<polyline fill="none" stroke="var(--s3)" stroke-width="2.2" points="${remPts.map(p=>((p.i+0.5)*(W/slots.length)).toFixed(1)+','+(lh-4-p.v/rMaxS*(lh-16)).toFixed(1)).join(' ')}"/>` + remPts.map(p=>`<circle cx="${((p.i+0.5)*(W/slots.length)).toFixed(1)}" cy="${(lh-4-p.v/rMaxS*(lh-16)).toFixed(1)}" r="3.2" fill="var(--s3)" data-tip="${esc(p.d.slice(5).replace('-','/')+'\n待出貨累計 '+fmt(p.v))}"/>`).join('') : '';
+      shipHtml = `
+      <div class="kpis">
+        <div class="kpi"><div class="v">${fmt(shipT)}</div><div class="l">出貨總數</div><div class="dl">訂單 ${fmt(ordT)}</div></div>
+        <div class="kpi"><div class="v" style="${rate<90?'color:#B3261E;':''}">${rate}%</div><div class="l">出貨率</div><div class="dl">${ordShipDays.length} 天有出貨登錄</div></div>
+        <div class="kpi"><div class="v" style="${lastShipRem>0?'color:#B3261E;':''}">${fmt(lastShipRem)}</div><div class="l">待出貨累計</div>${b2bPcs?`<div class="dl">B2B 出貨 ${fmt(b2bPcs)} 件</div>`:''}</div>
+      </div>
+      <div class="card"><h3>每日訂單 vs 出貨</h3>${legend([{n:'訂單',c:'var(--s1)'},{n:'出貨',c:'var(--s2)'}])}
+        <svg viewBox="0 0 ${W} ${sH}" width="100%">${pairBars}</svg>
+        <div class="hint">點一下長條看當天訂單、出貨、出貨率與待出貨累計。</div></div>
+      <div class="card"><h3>各類出貨率</h3>${catHtml}<div class="hint">出貨率＝期間出貨 ÷ 期間訂單，低於 90% 會標紅。官網＝宅配＋超取＋國際；電商平台＝蝦皮＋樂天＋亞馬遜；門市／B2B＝商借＋店取＋門市B2B＋團購。</div></div>
+      ${remPts.length>1?`<div class="card"><h3>待出貨累計走勢</h3><svg viewBox="0 0 ${W} ${lh}" width="100%">${line}</svg><div class="hint">曲線往上代表出貨跟不上訂單，積壓增加；往下代表在消化積壓。</div></div>`:''}`;
+    }
+
     // 6) 數字表
     const tbl = `<table class="dtbl"><tr><th>日期</th>${VG.map(g=>`<th>${g.n}</th>`).join('')}<th>合計</th><th>進倉</th><th>上架</th></tr>${slots.filter(s=>s.rec).reverse().map(s=>`<tr><td>${s.date.slice(5).replace('-','/')}</td>${VG.map(g=>`<td>${fmt(g.keys.reduce((a,k)=>a+num(s.rec[k]),0))}</td>`).join('')}<td><b>${fmt(chTotal(s.rec))}</b></td><td>${fmt(num(s.rec.returnIn))}</td><td>${fmt(num(s.rec.returnShelved))}</td></tr>`).join('')}</table>`;
 
@@ -688,6 +736,7 @@
         <div class="kpi"><div class="v sm">${fmt(S('newArrival'))}</div><div class="l">新品追加上架</div></div>
       </div>
 
+      ${shipHtml}
       <div class="card"><h3>每日訂單量</h3>${legend(VG)}
         <svg viewBox="0 0 ${W} ${H}" width="100%">${dayBars}</svg>
         <div class="hint">尖峰：${slots[peakI].date.slice(5).replace('-','/')}（週${WD[dowOf(slots[peakI].date)]}）${fmt(totals[peakI])} 單。點一下長條看各通路。</div></div>
