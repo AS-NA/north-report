@@ -135,6 +135,7 @@
   .rfwho{ font-size:13.5px; color:var(--text-mute); margin-top:8px; font-weight:600; }
 .lbl-red{color:#d93025;font-weight:700}
 .lbl-blue{color:#1a5fd0;font-weight:700}
+.daterange{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.daterange label{font-size:13px;font-weight:700;color:var(--text-mute);display:flex;align-items:center;gap:4px}.daterange input[type=date]{font:inherit;padding:6px 8px;border:1px solid var(--line,#cbd5e1);border-radius:8px;background:#fff}.daterange .qk{display:flex;flex-wrap:wrap;gap:6px}
 </style>
 </head>
 <body>
@@ -191,11 +192,18 @@
   </div>
 
   <div class="view" id="view-dash">
-    <div class="rangebar" id="rangeBar">
-      <button class="smallbtn active" data-days="7">近 7 天</button>
-      <button class="smallbtn" data-days="14">近 14 天</button>
-      <button class="smallbtn" data-days="30">近 30 天</button>
-      <button class="smallbtn" data-days="90">近 90 天</button>
+    <div class="rangebar daterange" id="rangeBar">
+      <label>從 <input type="date" id="dFrom"></label>
+      <label>到 <input type="date" id="dTo"></label>
+      <span class="qk">
+        <button class="smallbtn" data-q="today">今天</button>
+        <button class="smallbtn active" data-q="7">近 7 天</button>
+        <button class="smallbtn" data-q="30">近 30 天</button>
+        <button class="smallbtn" data-q="wk">本週</button>
+        <button class="smallbtn" data-q="lwk">上週</button>
+        <button class="smallbtn" data-q="mo">本月</button>
+        <button class="smallbtn" data-q="lmo">上月</button>
+      </span>
     </div>
     <div id="dashBody"></div>
   </div>
@@ -248,7 +256,7 @@
   const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
 
   let records = [];
-  let dashDays = 7;
+  let dashDays = 7, dashFrom = '', dashTo = '';
 
   // ---------- 分頁 ----------
   document.querySelectorAll('.tab').forEach(t=>{
@@ -513,13 +521,33 @@
   });
 
   // ---------- 儀表板 ----------
+  const dFmt = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+  function setRange(from,to,qk){
+    dashFrom = from; dashTo = to;
+    $('dFrom').value = from; $('dTo').value = to;
+    document.querySelectorAll('#rangeBar .smallbtn').forEach(x=>x.classList.toggle('active', x.dataset.q===qk));
+    renderDash();
+  }
+  function quickRange(q){
+    const t = new Date(), f = new Date(t);
+    if(q==='today'){ return [dFmt(t),dFmt(t)]; }
+    if(q==='7'||q==='30'){ f.setDate(t.getDate()-(+q-1)); return [dFmt(f),dFmt(t)]; }
+    const dow = (t.getDay()+6)%7; // 週一=0
+    if(q==='wk'){ f.setDate(t.getDate()-dow); return [dFmt(f),dFmt(t)]; }
+    if(q==='lwk'){ f.setDate(t.getDate()-dow-7); const e=new Date(f); e.setDate(f.getDate()+6); return [dFmt(f),dFmt(e)]; }
+    if(q==='mo'){ return [dFmt(new Date(t.getFullYear(),t.getMonth(),1)),dFmt(t)]; }
+    if(q==='lmo'){ return [dFmt(new Date(t.getFullYear(),t.getMonth()-1,1)),dFmt(new Date(t.getFullYear(),t.getMonth(),0))]; }
+  }
   document.querySelectorAll('#rangeBar .smallbtn').forEach(b=>{
-    b.addEventListener('click', ()=>{
-      dashDays = +b.dataset.days;
-      document.querySelectorAll('#rangeBar .smallbtn').forEach(x=>x.classList.toggle('active', x===b));
-      renderDash();
-    });
+    b.addEventListener('click', ()=>{ const r = quickRange(b.dataset.q); setRange(r[0],r[1],b.dataset.q); });
   });
+  ['dFrom','dTo'].forEach(id=>$(id).addEventListener('change', ()=>{
+    let f = $('dFrom').value, t = $('dTo').value;
+    if(!f||!t) return;
+    if(f>t){ const x=f; f=t; t=x; }
+    setRange(f,t,'');
+  }));
+  { const r = quickRange('7'); dashFrom = r[0]; dashTo = r[1]; $('dFrom').value = r[0]; $('dTo').value = r[1]; }
   // 圖表配色（驗證過：色盲可分辨；淺色在白底上對比偏低，所以都有圖例、數字與點一下的提示）
   const VG = [
     {n:'官網',     keys:['officialDelivery','officialPickup','intlDelivery'], c:'var(--s1)'},
@@ -670,8 +698,13 @@
     // 依「日曆」算最近 N 天（含今天），沒登錄的日子留空
     const fmtD = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
     const days = [], prevDays = [];
-    for(let i=dashDays-1;i>=0;i--){ const d = new Date(); d.setDate(d.getDate()-i); days.push(fmtD(d)); }
-    for(let i=dashDays*2-1;i>=dashDays;i--){ const d = new Date(); d.setDate(d.getDate()-i); prevDays.push(fmtD(d)); }
+    { const a = dashFrom.split('-').map(Number), b = dashTo.split('-').map(Number);
+      const st = new Date(a[0],a[1]-1,a[2]), en = new Date(b[0],b[1]-1,b[2]);
+      let n = Math.round((en-st)/864e5)+1; if(n<1) n=1; if(n>366) n=366;
+      dashDays = n;
+      for(let i=0;i<n;i++){ const d = new Date(st); d.setDate(st.getDate()+i); days.push(fmtD(d)); }
+      for(let i=n;i>=1;i--){ const d = new Date(st); d.setDate(st.getDate()-i); prevDays.push(fmtD(d)); }
+    }
     const byDate = {}; records.forEach(r=>{ byDate[r.date] = r; });
     const slots = days.map(d=> ({ date:d, rec: byDate[d] || null }));
     const rows = slots.filter(s=>s.rec).map(s=>s.rec);
@@ -820,7 +853,7 @@
 
     const kpiHtml = `
       <div class="kpis">
-        <div class="kpi"><div class="v">${fmt(sum)}</div><div class="l">訂單總量</div>${delta===null?'':`<div class="dl ${delta>=0?'up':'dn'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)}% 較前 ${dashDays} 天</div>`}</div>
+        <div class="kpi"><div class="v">${fmt(sum)}</div><div class="l">訂單總量<br><small style="font-weight:600">${days[0].slice(5).replace('-','/')}～${days[days.length-1].slice(5).replace('-','/')}</small></div>${delta===null?'':`<div class="dl ${delta>=0?'up':'dn'}">${delta>=0?'▲':'▼'} ${Math.abs(delta)}% 較前一段（${prevDays[0].slice(5).replace('-','/')}～${prevDays[prevDays.length-1].slice(5).replace('-','/')}）</div>`}</div>
         <div class="kpi"><div class="v">${fmt(sum/rows.length)}</div><div class="l">日均訂單</div></div>
         <div class="kpi"><div class="v">${returnIn?Math.round(shelved/returnIn*100):0}%</div><div class="l">撤退貨上架率</div><div class="dl">未上架 ${fmt(pending)}</div></div>
       </div>
