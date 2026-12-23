@@ -729,6 +729,11 @@
   let allCheckins = []; // fetched from backend
   let allOverrides = []; //門市提交的隔天工作需求，格式 {site, date, tasks:[...]}
   let checkinsLoadedOnce = false;
+  // 快取：上次載入的打卡紀錄（近 21 天）先拿來顯示，背景再更新，打開 APP 幾乎不用等
+  const CK_CACHE='dispatch-cache-checkins-v1';
+  let lastLoadedAt0 = null;
+  try{ const c=JSON.parse(localStorage.getItem(CK_CACHE)||'null'); if(c && Array.isArray(c.rows) && c.rows.length){ allCheckins=c.rows; checkinsLoadedOnce=true; lastLoadedAt0=c.at?new Date(c.at):null; } }catch(e){}
+  function saveCkCache(){ try{ const t=new Date(Date.now()-21*864e5), cut=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); const rows=allCheckins.filter(r=>!r.date||String(r.date).slice(0,10)>=cut); localStorage.setItem(CK_CACHE, JSON.stringify({at:Date.now(),rows})); }catch(e){ try{localStorage.removeItem(CK_CACHE);}catch(_){} } }
 
   function showView(id){
     document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
@@ -900,6 +905,7 @@
         allCheckins = Array.isArray(data) ? data.filter(r=>r && r.key) : [];
         checkinsLoadedOnce = true;
         lastLoadedAt = new Date();
+        saveCkCache();
       }catch(e){ allCheckins = allCheckins || []; console.error(e); }
     })();
     const pO = (async()=>{
@@ -3161,7 +3167,14 @@
         const dl = s.delivery || {};
         const nv = v=> (typeof v==='number') ? v : '';
         const inp = (attr, v)=>`<input type="number" inputmode="numeric" min="0" step="1" ${attr} value="${nv(v)}" style="width:80px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);">`;
-        let rows = noDelivery(cur) ? '' : `<div style="padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;">
+        const hm = iso=> iso ? fmtHM(iso) : '';
+        const tin = (id,v)=>`<input type="time" id="${id}" value="${hm(v)}" style="padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);">`;
+        let rows = `<div style="padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;">
+          <div style="font-weight:700;margin-bottom:8px;">打卡時間（打錯可在這裡更正）</div>
+          到店 ${tin('fillArr', s.arrivedAt)}　離店 ${tin('fillDep', s.departedAt)}
+          <div style="font-size:12px;color:var(--text-mute);margin-top:6px;">${s.timeFix?'此站時間已於 '+escapeHtml(String(s.timeFix.at).slice(0,16).replace('T',' '))+' 更正過（原到店 '+escapeHtml(s.timeFix.origArr?fmtHM(s.timeFix.origArr):'—')+'／原離店 '+escapeHtml(s.timeFix.origDep?fmtHM(s.timeFix.origDep):'—')+'）。':'更正後會標註「管理員更正」，並保留原本時間。'}</div></div>`;
+        rows += '';
+        rows += noDelivery(cur) ? '' : `<div style="padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;">
           <div style="font-weight:700;margin-bottom:8px;">本站送貨量</div>
           <label style="display:block;margin-bottom:8px;"><input type="checkbox" id="fillDelNone" ${dl.none?'checked':''}> 本站無送貨</label>
           箱 ${inp('id="fillDelBoxes"', dl.boxes)}　袋 ${inp('id="fillDelBags"', dl.bags)}</div>`;
@@ -3185,7 +3198,7 @@
         <select id="fillDriverSel" style="padding:8px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);color:var(--text);"><option value="">選擇司機（${people.length} 位有紀錄）</option>${people.map(d=>`<option value="${escapeHtml(driverKey(d))}" ${driverKey(d)===fillDriver?'selected':''}>${escapeHtml(d.name)}（${escapeHtml(d.region)}）</option>`).join('')}</select>
         <button class="refreshsmall" id="adminRefreshBtn">重新載入</button>
       </div>
-      <div style="font-size:12px;color:var(--text-mute);margin:8px 0;line-height:1.6;">依紙本補登當天各站的送貨量、件數、箱袋數。儲存後會標註「管理員補登」。</div>
+      <div style="font-size:12px;color:var(--text-mute);margin:8px 0;line-height:1.6;">依紙本補登當天各站的送貨量、件數、箱袋數，也可更正到店／離店時間（日期可選過去任何一天）。儲存後會標註「管理員補登／更正」。</div>
       ${stopsHtml}${formHtml}`;
     $('adminDateInput').addEventListener('change', e=>{ adminDate = e.target.value || adminDate; fillStop=-1; renderAdmin(); });
     $('adminRefreshBtn').addEventListener('click', async ()=>{ await refreshCheckins(); renderAdmin(); });
@@ -3203,6 +3216,14 @@
     else if(b!==null || g!==null) s.delivery = {none:false, boxes:b||0, bags:g||0};
     document.querySelectorAll('input[data-fill-pieces]').forEach(i=>{ const v = num(i.value); if(v!==null && s.tasks[i.dataset.fillPieces]) s.tasks[i.dataset.fillPieces].pieces = v; });
     document.querySelectorAll('input[data-fill-qty]').forEach(i=>{ const v = num(i.value), t = s.tasks[i.dataset.fillQty]; if(v!==null && t){ t.qty = t.qty || {}; t.qty[i.dataset.k] = v; } });
+    {
+      const setT = (id, key)=>{ const el=$(id); if(!el) return; const v=el.value; const cur0 = s[key] ? fmtHM(s[key]) : ''; if(v===cur0) return;
+        s.timeFix = s.timeFix || {at:new Date().toISOString(), by:'管理員更正', origArr:s.arrivedAt||null, origDep:s.departedAt||null};
+        if(!v){ return; }
+        const iso = new Date(adminDate+'T'+v+':00').toISOString(); s[key]=iso; s.timeFix.at=new Date().toISOString(); };
+      setT('fillArr','arrivedAt'); setT('fillDep','departedAt');
+      if(s.arrivedAt && s.departedAt && new Date(s.departedAt) < new Date(s.arrivedAt)){ const m0=$('fillMsg'); if(m0) m0.textContent='離店時間不能早於到店時間'; return; }
+    }
     s.backfill = { at: new Date().toISOString(), by: '管理員補登' };
     const payload = { action:'checkin', key:driverKey(cur)+'|'+adminDate, region:cur.region, name:cur.name, date:adminDate, state: JSON.stringify(st) };
     const msg = $('fillMsg'); msg.textContent = '儲存中…';
